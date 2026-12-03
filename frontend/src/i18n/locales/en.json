@@ -234,6 +234,7 @@
       "chooseCrop": "Which crop?",
       "takePhoto": "Take a photo",
       "photoTip": "Get close to the sick leaf, in daylight, with the problem in focus.",
+      "classifierCropSupport": "Photo diagnosis currently supports maize and potato. For other crops, describe the problem without a photo.",
       "preview": "Photo preview",
       "retake": "Take again",
       "remove": "Remove photo",
@@ -244,9 +245,17 @@
       "errors": {
         "notImage": "That file is not a photo. Please choose an image.",
         "crop": "Choose the crop first.",
-        "photo": "Add a photo or describe the problem."
+        "photo": "Add a photo or describe the problem.",
+        "unsupportedCrop": "Photo diagnosis currently supports maize and potato. Remove the photo to send a description-only report for this crop.",
+        "cropMismatch": "The photo looks like {{crop}}. Check the selected crop or take another photo.",
+        "uncertain": "We couldn't identify the leaf clearly. Try a close-up photo of a single leaf in daylight.",
+        "classifierUnavailable": "The image checker is unavailable right now. Please try again later.",
+        "classifierUnreachable": "Couldn't reach the image checker. Check your connection and try again.",
+        "fileTooLarge": "This photo is too large to analyze. Choose a smaller image.",
+        "classifierFailed": "The photo couldn't be analyzed. Please try again."
       },
       "analyzing": "Checking your photo…",
+      "sending": "Sending report…",
       "submit": "Send report",
       "sentTitle": "Report #{{id}} sent",
       "sentBody": "Your local officer will review it and send you advice.",

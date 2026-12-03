@@ -76,6 +76,19 @@ uvicorn main:app --reload
 
 The API will be available at `http://localhost:8000`
 
+### Run the assistant and image classifier without a database
+
+For frontend testing before PostgreSQL is configured, stop any API process already
+using port 8000 and run this AI-only app instead:
+
+```powershell
+.\venv\Scripts\python.exe -m uvicorn dev_ai_app:app --reload --host 127.0.0.1 --port 8000
+```
+
+Set `IHUTE_RAG_URL` to the current Colab/Cloudflare URL in `.env` to enable the
+assistant. This app also serves `POST /api/v1/predict`; the classifier uses the
+model and class mapping configured above. It does not expose database-backed routes.
+
 ---
 
 ## API Documentation
@@ -130,6 +143,21 @@ Once the server is running, open:
 | PATCH | `/api/admin/users/{id}/deactivate` | Admin | Deactivate a user |
 | PATCH | `/api/admin/users/{id}/activate` | Admin | Reactivate a user |
 
+### Voice — `/api/voice`
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/voice/health` | Check whether the Colab voice services are configured |
+| POST | `/api/voice/transcribe` | Send a phone WAV recording to Kinyarwanda STT |
+| POST | `/api/voice/synthesize` | Convert Kinyarwanda text to FreeSWITCH-ready WAV |
+| POST | `/api/voice/turn` | STT → agricultural RAG → TTS; returns an 8 kHz mono WAV |
+
+Voice routes require `X-Voice-API-Key`. Configure `IHUTE_STT_URL`,
+`IHUTE_TTS_URL`, and `IHUTE_VOICE_API_KEY` in the backend environment. See
+[the voice integration guide](../docs/IHUTE_Voice_Integration.md) for Colab setup,
+audio formats, the local FreeSWITCH bridge, and the call-loop setup. The FreeSWITCH
+dialplan must still be updated locally before MicroSIP calls can reach the loop.
+
 ---
 
 ## Authentication
@@ -171,6 +199,8 @@ backend/
 ├── review_routes.py     # Officer report review
 ├── alerts_routes.py     # Community alerts and clusters
 ├── admin_routes.py      # Admin user management
+├── voice_routes.py     # Voice STT/RAG/TTS orchestration
+├── voice_colab_api.py  # HTTP adapters for existing Colab notebook functions
 ├── cluster_logic.py     # Auto-detect disease clusters after verification
 ├── ai.py                # AI integration (image model + voice transcription)
 ├── storage.py           # File upload handling (photos, voice notes)

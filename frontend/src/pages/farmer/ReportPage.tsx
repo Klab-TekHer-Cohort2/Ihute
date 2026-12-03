@@ -7,6 +7,7 @@ import { CropIcon } from '@/components/CropIcon'
 import { Button } from '@/components/ui/Button'
 import { Card, PageHeader } from '@/components/ui/Card'
 import { assistantErrorKey, diagnoseAssistant, replyLanguage, type AssistantAnswer } from '@/lib/assistant'
+import { classifyImage, classifierErrorKey, supportsImageClassification } from '@/lib/classifier'
 import { CROPS, DEMO_DISTRICT, mockDiagnose } from '@/lib/demo-data'
 import { resizeImage } from '@/lib/image'
 import { cn, formatConfidence } from '@/lib/utils'
@@ -46,21 +47,37 @@ export function ReportPage() {
     e.preventDefault()
     if (!crop) return setError(t('farmer.report.errors.crop'))
     if (!photo && !description.trim()) return setError(t('farmer.report.errors.photo'))
+    if (photo && !supportsImageClassification(crop)) {
+      return setError(t('farmer.report.errors.unsupportedCrop'))
+    }
     setError(null)
     setBusy(true)
-    // TODO: POST /reports (multipart) → backend runs the model. Simulated here.
-    await new Promise((r) => setTimeout(r, 1200))
-    const report = addReport({
-      farmerName: user?.fullName ?? 'Umuhinzi',
-      crop,
-      sector: user?.sector ?? 'Muhoza',
-      district: user?.district ?? DEMO_DISTRICT,
-      imageUrl: photo ?? undefined,
-      description: description.trim() || undefined,
-      ...mockDiagnose(crop),
-    })
-    setBusy(false)
-    setResult(report)
+    try {
+      const prediction = photo ? await classifyImage(photo) : null
+      if (prediction && prediction.crop !== crop) {
+        setError(t('farmer.report.errors.cropMismatch', { crop: t(`crops.${prediction.crop}`) }))
+        return
+      }
+
+      if (!photo) await new Promise((resolve) => setTimeout(resolve, 1200))
+      const diagnosis = prediction
+        ? { ai: { disease: prediction.prediction, confidence: prediction.confidence }, alternatives: [] }
+        : mockDiagnose(crop)
+      const report = addReport({
+        farmerName: user?.fullName ?? 'Umuhinzi',
+        crop,
+        sector: user?.sector ?? 'Muhoza',
+        district: user?.district ?? DEMO_DISTRICT,
+        imageUrl: photo ?? undefined,
+        description: description.trim() || undefined,
+        ...diagnosis,
+      })
+      setResult(report)
+    } catch (err) {
+      setError(t(classifierErrorKey(err)))
+    } finally {
+      setBusy(false)
+    }
   }
 
   const restart = () => {
@@ -106,6 +123,7 @@ export function ReportPage() {
           {t('farmer.report.takePhoto')}
         </h2>
         <p className="mt-1 text-sm text-forest-600">{t('farmer.report.photoTip')}</p>
+        <p className="mt-1 text-xs text-forest-600">{t('farmer.report.classifierCropSupport')}</p>
 
         <input
           ref={fileRef}
@@ -175,7 +193,7 @@ export function ReportPage() {
 
       <Button type="submit" disabled={busy} className="mt-6 h-14 w-full text-base">
         {busy ? <Loader2 className="size-5 animate-spin" /> : <ShieldCheck className="size-5" />}
-        {t(busy ? 'farmer.report.analyzing' : 'farmer.report.submit')}
+        {t(busy ? (photo ? 'farmer.report.analyzing' : 'farmer.report.sending') : 'farmer.report.submit')}
       </Button>
     </form>
   )

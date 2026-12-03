@@ -234,6 +234,7 @@
       "chooseCrop": "Ni ikihe gihingwa?",
       "takePhoto": "Fata ifoto",
       "photoTip": "Egera ikibabi kirwaye, ku manywa, ikibazo kigaragara neza.",
+      "classifierCropSupport": "Isuzuma ry'ifoto rikora ku bigori n'ibirayi gusa. Ku bindi bihingwa, sobanura ikibazo udashyizeho ifoto.",
       "preview": "Ifoto wafashe",
       "retake": "Ongera ufate",
       "remove": "Siba ifoto",
@@ -244,9 +245,17 @@
       "errors": {
         "notImage": "Iyo dosiye si ifoto. Hitamo ifoto.",
         "crop": "Banza uhitemo igihingwa.",
-        "photo": "Ongeraho ifoto cyangwa usobanure ikibazo."
+        "photo": "Ongeraho ifoto cyangwa usobanure ikibazo.",
+        "unsupportedCrop": "Isuzuma ry'ifoto rikora ku bigori n'ibirayi gusa. Siba ifoto wohereze ibisobanuro by'iki gihingwa.",
+        "cropMismatch": "Ifoto isa n'iy'{{crop}}. Reba igihingwa wahisemo cyangwa ufate indi foto.",
+        "uncertain": "Ntitwabashije kumenya neza ikibabi. Egera ikibabi kimwe ufate ifoto ku manywa.",
+        "classifierUnavailable": "Isuzuma ry'ifoto ntirikora ubu. Ongera ugerageze nyuma.",
+        "classifierUnreachable": "Ntitwashoboye kugera ku isuzuma ry'ifoto. Reba interineti wongere ugerageze.",
+        "fileTooLarge": "Ifoto irenze ingano ishobora gusuzumwa. Hitamo ifoto ntoya.",
+        "classifierFailed": "Ifoto ntiyashoboye gusuzumwa. Ongera ugerageze."
       },
       "analyzing": "Turasuzuma ifoto yawe…",
+      "sending": "Twohereza raporo…",
       "submit": "Ohereza raporo",
       "sentTitle": "Raporo #{{id}} yoherejwe",
       "sentBody": "Umujyanama wo hafi yawe arayisuzuma akakoherereza inama.",
