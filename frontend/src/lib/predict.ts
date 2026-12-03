@@ -15,9 +15,6 @@ export interface Prediction {
   confidence: number // 0..1
 }
 
-/** Why the model gave no diagnosis. The report is still sent to the officer. */
-export type PredictFailure = 'uncertain' | 'invalidImage' | 'unavailable'
-
 export const isHealthy = (p: { label?: string; disease?: string }) =>
   /healthy/i.test(p.label ?? p.disease ?? '')
 
@@ -31,11 +28,15 @@ export async function predictPhoto(photoDataUrl: string): Promise<Prediction> {
   return data
 }
 
-export function predictFailure(err: unknown): PredictFailure {
-  if (isAxiosError(err)) {
-    const code = (err.response?.data as { code?: string } | undefined)?.code
-    if (code === 'UNCERTAIN_PREDICTION') return 'uncertain'
-    if (code === 'INVALID_IMAGE' || code === 'FILE_TOO_LARGE') return 'invalidImage'
+/** i18n key explaining why the photo could not be diagnosed. The report is then not sent. */
+export function predictErrorKey(err: unknown): string {
+  if (isAxiosError<{ code?: string }>(err)) {
+    const code = err.response?.data?.code
+    if (code === 'UNCERTAIN_PREDICTION') return 'farmer.report.errors.uncertain'
+    if (code === 'MODEL_UNAVAILABLE') return 'farmer.report.errors.classifierUnavailable'
+    if (code === 'FILE_TOO_LARGE') return 'farmer.report.errors.fileTooLarge'
+    if (code === 'INVALID_IMAGE') return 'farmer.report.errors.notImage'
+    if (!err.response) return 'farmer.report.errors.classifierUnreachable'
   }
-  return 'unavailable'
+  return 'farmer.report.errors.classifierFailed'
 }

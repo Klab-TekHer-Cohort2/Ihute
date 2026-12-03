@@ -1,4 +1,4 @@
-import { AlertTriangle, Camera, CheckCircle2, ImagePlus, Loader2, RotateCcw, ShieldCheck, Sparkles, Trash2 } from 'lucide-react'
+import { Camera, CheckCircle2, ImagePlus, Loader2, RotateCcw, ShieldCheck, Sparkles, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -9,23 +9,13 @@ import { Card, PageHeader } from '@/components/ui/Card'
 import { askAssistant, assistantErrorKey, diagnoseAssistant, replyLanguage, type AssistantAnswer } from '@/lib/assistant'
 import { CROPS, DEMO_DISTRICT } from '@/lib/demo-data'
 import { resizeImage } from '@/lib/image'
-import { isHealthy, modelSupports, predictFailure, predictPhoto, type PredictFailure } from '@/lib/predict'
+import { isHealthy, modelSupports, predictErrorKey, predictPhoto } from '@/lib/predict'
 import { cn, formatConfidence } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth'
 import { useDemoStore } from '@/stores/demo'
 import type { CropKey, FieldReport, ReportCandidate } from '@/types'
 
 const isCrop = (v: string | null): v is CropKey => !!v && (CROPS as string[]).includes(v)
-
-/** Shown on the result page only (not saved with the report). */
-type ResultNotice =
-  | { kind: PredictFailure | 'unsupportedCrop' }
-  | { kind: 'cropMismatch'; crop: string }
-
-interface SubmitResult {
-  report: FieldReport
-  notice?: ResultNotice
-}
 
 export function ReportPage() {
   const { t } = useTranslation()
@@ -40,7 +30,7 @@ export function ReportPage() {
   const [description, setDescription] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [result, setResult] = useState<SubmitResult | null>(null)
+  const [result, setResult] = useState<FieldReport | null>(null)
 
   const pickPhoto = async (file?: File) => {
     if (!file) return
@@ -57,37 +47,39 @@ export function ReportPage() {
     e.preventDefault()
     if (!crop) return setError(t('farmer.report.errors.crop'))
     if (!photo && !description.trim()) return setError(t('farmer.report.errors.photo'))
+    // A photo must be diagnosed by the image model (maize and potato only), or the report is not sent.
+    if (photo && !modelSupports(crop)) return setError(t('farmer.report.errors.unsupportedCrop'))
     setError(null)
     setBusy(true)
-
-    // Image model (maize and potato only). If it fails, the report still goes to the officer.
-    let ai: ReportCandidate | undefined
-    let notice: ResultNotice | undefined
-    if (photo && modelSupports(crop)) {
-      try {
+    try {
+      let ai: ReportCandidate | undefined
+      if (photo) {
         const p = await predictPhoto(photo)
+        if (p.crop !== crop) {
+          setError(t('farmer.report.errors.cropMismatch', { crop: t(`crops.${p.crop}`, p.crop) }))
+          return
+        }
         ai = { disease: p.prediction, confidence: p.confidence, label: p.label }
-        if (p.crop !== crop) notice = { kind: 'cropMismatch', crop: p.crop }
-      } catch (err) {
-        notice = { kind: predictFailure(err) }
       }
-    } else if (photo) {
-      notice = { kind: 'unsupportedCrop' }
-    }
 
-    // TODO: POST /reports (multipart) to the backend. Reports are still kept in the demo store.
-    const report = addReport({
-      farmerName: user?.fullName ?? 'Umuhinzi',
-      crop,
-      sector: user?.sector ?? 'Muhoza',
-      district: user?.district ?? DEMO_DISTRICT,
-      imageUrl: photo ?? undefined,
-      description: description.trim() || undefined,
-      ai,
-      alternatives: [], // the model returns one prediction
-    })
-    setBusy(false)
-    setResult({ report, notice })
+      // TODO: POST /reports (multipart) to the backend. Reports are still kept in the demo store.
+      // Description-only reports (no photo) have no model result; the officer reviews them.
+      const report = addReport({
+        farmerName: user?.fullName ?? 'Umuhinzi',
+        crop,
+        sector: user?.sector ?? 'Muhoza',
+        district: user?.district ?? DEMO_DISTRICT,
+        imageUrl: photo ?? undefined,
+        description: description.trim() || undefined,
+        ai,
+        alternatives: [], // the model returns one prediction
+      })
+      setResult(report)
+    } catch (err) {
+      setError(t(predictErrorKey(err)))
+    } finally {
+      setBusy(false)
+    }
   }
 
   const restart = () => {
@@ -96,7 +88,7 @@ export function ReportPage() {
     setDescription('')
   }
 
-  if (result) return <ReportResult {...result} onAgain={restart} />
+  if (result) return <ReportResult report={result} onAgain={restart} />
 
   return (
     <form onSubmit={submit} className="mx-auto max-w-3xl" noValidate>
@@ -133,6 +125,7 @@ export function ReportPage() {
           {t('farmer.report.takePhoto')}
         </h2>
         <p className="mt-1 text-sm text-forest-600">{t('farmer.report.photoTip')}</p>
+        <p className="mt-1 text-xs text-forest-600">{t('farmer.report.classifierCropSupport')}</p>
 
         <input
           ref={fileRef}
@@ -202,13 +195,13 @@ export function ReportPage() {
 
       <Button type="submit" disabled={busy} className="mt-6 h-14 w-full text-base">
         {busy ? <Loader2 className="size-5 animate-spin" /> : <ShieldCheck className="size-5" />}
-        {t(busy ? 'farmer.report.analyzing' : 'farmer.report.submit')}
+        {t(busy ? (photo ? 'farmer.report.analyzing' : 'farmer.report.sending') : 'farmer.report.submit')}
       </Button>
     </form>
   )
 }
 
-function ReportResult({ report, notice, onAgain }: SubmitResult & { onAgain: () => void }) {
+function ReportResult({ report, onAgain }: { report: FieldReport; onAgain: () => void }) {
   const { t, i18n } = useTranslation()
   const ai = report.ai
   return (
@@ -220,13 +213,6 @@ function ReportResult({ report, notice, onAgain }: SubmitResult & { onAgain: () 
           <p className="text-sm text-forest-700">{t('farmer.report.sentBody')}</p>
         </div>
       </div>
-
-      {notice?.kind === 'cropMismatch' && (
-        <p role="status" className="flex gap-2 rounded-2xl bg-harvest-100 px-4 py-3 text-sm text-forest-900">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-harvest-700" />
-          {t('farmer.report.model.cropMismatch', { chosen: t(`crops.${report.crop}`), seen: t(`crops.${notice.crop}`, notice.crop) })}
-        </p>
-      )}
 
       <Card>
         {ai ? (
@@ -243,10 +229,7 @@ function ReportResult({ report, notice, onAgain }: SubmitResult & { onAgain: () 
           </>
         ) : (
           <>
-            <p className="text-lg font-semibold text-forest-900">{t('farmer.report.model.noDiagnosis')}</p>
-            {notice && notice.kind !== 'cropMismatch' && (
-              <p className="mt-1 text-sm text-forest-700">{t(`farmer.report.model.${notice.kind}`)}</p>
-            )}
+            <p className="text-lg font-semibold text-forest-900">{t('farmer.report.model.noPhoto')}</p>
             <p className="mt-2 text-xs text-forest-600">{t('farmer.report.model.officerWillCheck')}</p>
           </>
         )}
