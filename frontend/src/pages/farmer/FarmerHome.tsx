@@ -118,7 +118,7 @@ export function FarmerHome() {
               <div key={r.id} className="flex items-center gap-4 p-4 sm:px-6">
                 <CropIcon crop={r.crop} className="size-10" />
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-forest-900">{r.confirmedDisease ?? r.ai.disease}</p>
+                  <p className="font-semibold text-forest-900">{r.confirmedDisease ?? r.ai?.disease ?? t('review.noAi')}</p>
                   <p className="text-sm text-forest-600">
                     {t(`crops.${r.crop}`)} · {timeAgo(r.submittedAt)}
                   </p>

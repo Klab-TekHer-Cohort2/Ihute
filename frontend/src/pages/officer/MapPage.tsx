@@ -66,7 +66,7 @@ export function MapPage() {
                         <p className="text-sm font-semibold text-forest-900">
                           #{r.id} · {t(`crops.${r.crop}`)}
                         </p>
-                        <p className="truncate text-xs text-forest-600">{r.confirmedDisease ?? r.ai.disease}</p>
+                        <p className="truncate text-xs text-forest-600">{r.confirmedDisease ?? r.ai?.disease ?? t('review.noAi')}</p>
                       </div>
                       <ReportStatusBadge status={r.status} />
                     </Link>

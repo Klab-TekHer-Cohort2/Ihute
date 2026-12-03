@@ -258,7 +258,17 @@
         "2": "Remove badly affected leaves and keep them away from healthy plants.",
         "3": "Do not spray pesticide before your officer confirms the problem."
       },
-      "another": "Report another problem"
+      "another": "Report another problem",
+      "model": {
+        "healthy": "Healthy: no disease found",
+        "noDiagnosis": "IHUTE could not suggest a diagnosis",
+        "uncertain": "The photo was not clear enough for IHUTE to be sure. Next time, take a close photo of one leaf in daylight.",
+        "invalidImage": "IHUTE could not read this photo.",
+        "unavailable": "The photo checker is not available right now.",
+        "unsupportedCrop": "IHUTE can only check photos of maize and potato for now.",
+        "officerWillCheck": "Your report was sent. Your officer will look at it and reply.",
+        "cropMismatch": "You chose {{chosen}}, but the photo looks like {{seen}}. Your officer will check this."
+      }
     },
     "alerts": {
       "title": "Alerts",
@@ -413,7 +423,9 @@
       "waiting": "Waiting for review",
       "waitingBody": "An officer is checking the photo and the AI result."
     },
-    "defaultAdvice": "Check other plants. Keep the photo; an officer will visit before you choose a pesticide."
+    "defaultAdvice": "Check other plants. Keep the photo; an officer will visit before you choose a pesticide.",
+    "noAi": "Not checked by the model",
+    "noAiBody": "The image model gave no diagnosis for this report (unclear photo, crop not supported, or no photo)."
   },
   "alertForm": {
     "defaultMessage": "Check your crops. If you see these signs, take a photo and ask your officer. Do not use pesticide without advice from an agricultural officer.",

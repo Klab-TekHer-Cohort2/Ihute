@@ -1,4 +1,4 @@
-import { Camera, CheckCircle2, ImagePlus, Loader2, RotateCcw, ShieldCheck, Sparkles, Trash2 } from 'lucide-react'
+import { AlertTriangle, Camera, CheckCircle2, ImagePlus, Loader2, RotateCcw, ShieldCheck, Sparkles, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -6,15 +6,26 @@ import { AssistantAnswerText } from '@/components/AssistantAnswer'
 import { CropIcon } from '@/components/CropIcon'
 import { Button } from '@/components/ui/Button'
 import { Card, PageHeader } from '@/components/ui/Card'
-import { assistantErrorKey, diagnoseAssistant, replyLanguage, type AssistantAnswer } from '@/lib/assistant'
-import { CROPS, DEMO_DISTRICT, mockDiagnose } from '@/lib/demo-data'
+import { askAssistant, assistantErrorKey, diagnoseAssistant, replyLanguage, type AssistantAnswer } from '@/lib/assistant'
+import { CROPS, DEMO_DISTRICT } from '@/lib/demo-data'
 import { resizeImage } from '@/lib/image'
+import { isHealthy, modelSupports, predictFailure, predictPhoto, type PredictFailure } from '@/lib/predict'
 import { cn, formatConfidence } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth'
 import { useDemoStore } from '@/stores/demo'
-import type { CropKey, FieldReport } from '@/types'
+import type { CropKey, FieldReport, ReportCandidate } from '@/types'
 
 const isCrop = (v: string | null): v is CropKey => !!v && (CROPS as string[]).includes(v)
+
+/** Shown on the result page only (not saved with the report). */
+type ResultNotice =
+  | { kind: PredictFailure | 'unsupportedCrop' }
+  | { kind: 'cropMismatch'; crop: string }
+
+interface SubmitResult {
+  report: FieldReport
+  notice?: ResultNotice
+}
 
 export function ReportPage() {
   const { t } = useTranslation()
@@ -29,7 +40,7 @@ export function ReportPage() {
   const [description, setDescription] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [result, setResult] = useState<FieldReport | null>(null)
+  const [result, setResult] = useState<SubmitResult | null>(null)
 
   const pickPhoto = async (file?: File) => {
     if (!file) return
@@ -48,8 +59,23 @@ export function ReportPage() {
     if (!photo && !description.trim()) return setError(t('farmer.report.errors.photo'))
     setError(null)
     setBusy(true)
-    // TODO: POST /reports (multipart) → backend runs the model. Simulated here.
-    await new Promise((r) => setTimeout(r, 1200))
+
+    // Image model (maize and potato only). If it fails, the report still goes to the officer.
+    let ai: ReportCandidate | undefined
+    let notice: ResultNotice | undefined
+    if (photo && modelSupports(crop)) {
+      try {
+        const p = await predictPhoto(photo)
+        ai = { disease: p.prediction, confidence: p.confidence, label: p.label }
+        if (p.crop !== crop) notice = { kind: 'cropMismatch', crop: p.crop }
+      } catch (err) {
+        notice = { kind: predictFailure(err) }
+      }
+    } else if (photo) {
+      notice = { kind: 'unsupportedCrop' }
+    }
+
+    // TODO: POST /reports (multipart) to the backend. Reports are still kept in the demo store.
     const report = addReport({
       farmerName: user?.fullName ?? 'Umuhinzi',
       crop,
@@ -57,10 +83,11 @@ export function ReportPage() {
       district: user?.district ?? DEMO_DISTRICT,
       imageUrl: photo ?? undefined,
       description: description.trim() || undefined,
-      ...mockDiagnose(crop),
+      ai,
+      alternatives: [], // the model returns one prediction
     })
     setBusy(false)
-    setResult(report)
+    setResult({ report, notice })
   }
 
   const restart = () => {
@@ -69,7 +96,7 @@ export function ReportPage() {
     setDescription('')
   }
 
-  if (result) return <ReportResult report={result} onAgain={restart} />
+  if (result) return <ReportResult {...result} onAgain={restart} />
 
   return (
     <form onSubmit={submit} className="mx-auto max-w-3xl" noValidate>
@@ -181,8 +208,9 @@ export function ReportPage() {
   )
 }
 
-function ReportResult({ report, onAgain }: { report: FieldReport; onAgain: () => void }) {
+function ReportResult({ report, notice, onAgain }: SubmitResult & { onAgain: () => void }) {
   const { t, i18n } = useTranslation()
+  const ai = report.ai
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <div className="flex items-center gap-3 rounded-3xl bg-brand-100 p-5">
@@ -193,16 +221,35 @@ function ReportResult({ report, onAgain }: { report: FieldReport; onAgain: () =>
         </div>
       </div>
 
+      {notice?.kind === 'cropMismatch' && (
+        <p role="status" className="flex gap-2 rounded-2xl bg-harvest-100 px-4 py-3 text-sm text-forest-900">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-harvest-700" />
+          {t('farmer.report.model.cropMismatch', { chosen: t(`crops.${report.crop}`), seen: t(`crops.${notice.crop}`, notice.crop) })}
+        </p>
+      )}
+
       <Card>
-        <p className="text-sm font-medium text-forest-600">{t('farmer.report.aiThinks')}</p>
-        <p className="mt-1 text-2xl font-bold text-forest-900">{report.ai.disease}</p>
-        <div className="mt-3 flex items-center gap-3">
-          <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-cream-200">
-            <div className="h-full rounded-full bg-harvest-400" style={{ width: formatConfidence(report.ai.confidence) }} />
-          </div>
-          <span className="text-sm font-semibold text-forest-800">{formatConfidence(report.ai.confidence)}</span>
-        </div>
-        <p className="mt-2 text-xs text-forest-600">{t('farmer.report.notConfirmed')}</p>
+        {ai ? (
+          <>
+            <p className="text-sm font-medium text-forest-600">{t('farmer.report.aiThinks')}</p>
+            <p className="mt-1 text-2xl font-bold text-forest-900">{isHealthy(ai) ? t('farmer.report.model.healthy') : ai.disease}</p>
+            <div className="mt-3 flex items-center gap-3">
+              <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-cream-200">
+                <div className="h-full rounded-full bg-harvest-400" style={{ width: formatConfidence(ai.confidence) }} />
+              </div>
+              <span className="text-sm font-semibold text-forest-800">{formatConfidence(ai.confidence)}</span>
+            </div>
+            <p className="mt-2 text-xs text-forest-600">{t('farmer.report.notConfirmed')}</p>
+          </>
+        ) : (
+          <>
+            <p className="text-lg font-semibold text-forest-900">{t('farmer.report.model.noDiagnosis')}</p>
+            {notice && notice.kind !== 'cropMismatch' && (
+              <p className="mt-1 text-sm text-forest-700">{t(`farmer.report.model.${notice.kind}`)}</p>
+            )}
+            <p className="mt-2 text-xs text-forest-600">{t('farmer.report.model.officerWillCheck')}</p>
+          </>
+        )}
 
         <h3 className="mt-6 font-semibold text-forest-900">{t('farmer.report.whatNow')}</h3>
         <ul className="mt-2 space-y-2 text-sm text-forest-800">
@@ -229,22 +276,38 @@ function ReportResult({ report, onAgain }: { report: FieldReport; onAgain: () =>
   )
 }
 
-/** After the image diagnosis: ask IHUTE about the predicted disease (20-60 s). */
+/**
+ * IHUTE advice after the report (20-60 s): about the predicted disease, or, when the model
+ * gave no diagnosis (or says healthy), about the farmer's own description. Hidden if neither.
+ */
 function IhuteAdvice({ report }: { report: FieldReport }) {
   const { t, i18n } = useTranslation()
   const [data, setData] = useState<AssistantAnswer | null>(null)
   const [error, setError] = useState<string | null>(null)
   const lang = replyLanguage(i18n.language)
 
+  const ai = report.ai && !isHealthy(report.ai) ? report.ai : undefined
+  const diseaseLabel = ai ? (ai.label ?? ai.disease) : undefined
+  const confidence = ai?.confidence
+  const description = report.description
+  const crop = report.crop
+  const show = !!diseaseLabel || !!description
+
   useEffect(() => {
+    if (!diseaseLabel && !description) return
     let cancelled = false
-    diagnoseAssistant({ disease_label: report.ai.disease, confidence: report.ai.confidence, crop: report.crop, reply_language: lang })
+    const request = diseaseLabel
+      ? diagnoseAssistant({ disease_label: diseaseLabel, confidence, crop, reply_language: lang })
+      : askAssistant(`${crop}: ${description}`, lang)
+    request
       .then((d) => !cancelled && setData(d))
       .catch((err) => !cancelled && setError(assistantErrorKey(err)))
     return () => {
       cancelled = true
     }
-  }, [report.id, report.ai.disease, report.ai.confidence, report.crop, lang])
+  }, [report.id, diseaseLabel, confidence, description, crop, lang])
+
+  if (!show) return null
 
   return (
     <Card>

@@ -146,21 +146,5 @@ export function seedUsers(): DirectoryUser[] {
   ]
 }
 
-/** Stand-in for the diagnosis model until the API is connected. */
-export function mockDiagnose(crop: CropKey) {
-  const list = DISEASES[crop]
-  const main = list[Math.floor(Math.random() * list.length)]
-  const confidence = 0.62 + Math.random() * 0.3
-  const second = list.find((d) => d !== main) ?? 'Other'
-  const secondConf = (1 - confidence) * 0.6
-  return {
-    ai: { disease: main, confidence },
-    alternatives: [
-      { disease: second, confidence: secondConf },
-      { disease: 'Other', confidence: 1 - confidence - secondConf },
-    ],
-  }
-}
-
 /** Rough reach estimate: farmers registered within the radius (demo density). */
 export const estimateReach = (radiusKm: number) => Math.round(radiusKm * radiusKm * 3.4 + 2)
