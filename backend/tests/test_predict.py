@@ -19,7 +19,8 @@ def test_contract_shape_with_sample_image(client):
     r = post(client, SAMPLE.read_bytes())
     assert r.status_code == 200
     body = r.json()
-    assert set(body) == {"crop", "prediction", "confidence"}
+    assert set(body) == {"crop", "prediction", "label", "confidence"}
+    assert "___" in body["label"]
     assert body["crop"] in {"maize", "potato"}
     assert isinstance(body["prediction"], str) and body["prediction"]
     assert 0 <= body["confidence"] <= 1

@@ -36,7 +36,9 @@ function ComposerInner({ id }: { id?: string }) {
   const [radiusKm, setRadius] = useState(existing?.radiusKm ?? 5)
   const [level, setLevel] = useState<AlertLevel>(existing?.level ?? 2)
   const [title, setTitle] = useState(
-    existing?.title ?? (fromReport ? `${fromReport.confirmedDisease ?? fromReport.ai.disease} · ${t(`crops.${fromReport.crop}`)}` : ''),
+    existing?.title ?? (fromReport
+        ? [fromReport.confirmedDisease ?? fromReport.ai?.disease, t(`crops.${fromReport.crop}`)].filter(Boolean).join(' · ')
+        : ''),
   )
   const [message, setMessage] = useState(existing?.message ?? t('alertForm.defaultMessage'))
   const [linked, setLinked] = useState<string[]>(existing?.reportIds ?? (fromReport ? [fromReport.id] : []))

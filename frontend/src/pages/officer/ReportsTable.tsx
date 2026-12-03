@@ -21,7 +21,7 @@ export function ReportsTable({ reports, limit }: { reports: FieldReport[]; limit
     return reports.filter(
       (r) =>
         (!crop || r.crop === crop) &&
-        (!s || [r.id, r.farmerName, r.sector, r.ai.disease].some((v) => v.toLowerCase().includes(s))),
+        (!s || [r.id, r.farmerName, r.sector, r.ai?.disease ?? ''].some((v) => v.toLowerCase().includes(s))),
     )
   }, [reports, crop, q])
   const shown = limit ? filtered.slice(0, limit) : filtered
@@ -79,7 +79,7 @@ export function ReportsTable({ reports, limit }: { reports: FieldReport[]; limit
                   <td className="px-4 py-3.5">{r.farmerName}</td>
                   <td className="px-4 py-3.5">{t(`crops.${r.crop}`)}</td>
                   <td className="px-4 py-3.5">
-                    {r.ai.disease} · {formatConfidence(r.ai.confidence)}
+                    {r.ai ? `${r.ai.disease} · ${formatConfidence(r.ai.confidence)}` : t('review.noAi')}
                   </td>
                   <td className="px-4 py-3.5">{r.sector}</td>
                   <td className="px-4 py-3.5">
@@ -112,7 +112,7 @@ export function ReportsTable({ reports, limit }: { reports: FieldReport[]; limit
                       #{r.id} · {r.farmerName}
                     </p>
                     <p className="truncate text-sm text-forest-600">
-                      {t(`crops.${r.crop}`)} · {r.ai.disease} {formatConfidence(r.ai.confidence)} · {r.sector}
+                      {t(`crops.${r.crop}`)} · {r.ai ? `${r.ai.disease} ${formatConfidence(r.ai.confidence)}` : t('review.noAi')} · {r.sector}
                     </p>
                     <p className="text-xs text-forest-600/80">{timeAgo(r.submittedAt)}</p>
                   </div>

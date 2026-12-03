@@ -26,7 +26,7 @@ function ReviewInner({ id }: { id?: string }) {
   const pendingIds = useDemoStore((s) => s.reports.filter((r) => r.status === 'pending').map((r) => r.id).join(','))
   const updateReport = useDemoStore((s) => s.updateReport)
 
-  const [disease, setDisease] = useState(report?.confirmedDisease ?? report?.ai.disease ?? '')
+  const [disease, setDisease] = useState(report?.confirmedDisease ?? report?.ai?.disease ?? (report ? DISEASES[report.crop][0] : ''))
   const [advice, setAdvice] = useState(report?.officerAdvice ?? t('review.defaultAdvice'))
   const [voice, setVoice] = useState(report?.sendAsVoice ?? true)
 
@@ -51,7 +51,10 @@ function ReviewInner({ id }: { id?: string }) {
   }
 
   const nextPending = pendingIds.split(',').find((x) => x && x !== report.id)
-  const options = [...new Set([report.ai.disease, ...DISEASES[report.crop]])]
+  // Case-insensitive dedupe: the model says "Northern Leaf Blight", the list "Northern leaf blight"
+  const options = [...(report.ai ? [report.ai.disease] : []), ...DISEASES[report.crop]].filter(
+    (d, i, all) => all.findIndex((x) => x.toLowerCase() === d.toLowerCase()) === i,
+  )
   const decided = report.status !== 'pending'
 
   return (
@@ -95,21 +98,31 @@ function ReviewInner({ id }: { id?: string }) {
         <div className="space-y-5">
           <Card>
             <CardTitle>{t('review.aiSaw')}</CardTitle>
-            <p className="text-2xl font-bold text-forest-900">{report.ai.disease}</p>
-            <span className="mt-3 inline-block rounded-lg bg-harvest-100 px-3 py-1 text-xs font-semibold text-harvest-700">
-              {formatConfidence(report.ai.confidence)} · {t('review.notConfirmed')}
-            </span>
-            <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-cream-200" role="meter" aria-valuenow={Math.round(report.ai.confidence * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={t('review.confidence')}>
-              <div className="h-full rounded-full bg-harvest-400" style={{ width: formatConfidence(report.ai.confidence) }} />
-            </div>
-            <p className="mt-5 text-sm text-forest-600">{t('review.alternatives')}</p>
-            <p className="mt-1 flex flex-wrap gap-x-4 text-forest-900">
-              {report.alternatives.map((a) => (
-                <span key={a.disease}>
-                  {a.disease === 'Other' ? t('review.other') : a.disease} <span className="text-forest-600">{formatConfidence(a.confidence)}</span>
+            {report.ai ? (
+              <>
+                <p className="text-2xl font-bold text-forest-900">{report.ai.disease}</p>
+                <span className="mt-3 inline-block rounded-lg bg-harvest-100 px-3 py-1 text-xs font-semibold text-harvest-700">
+                  {formatConfidence(report.ai.confidence)} · {t('review.notConfirmed')}
                 </span>
-              ))}
-            </p>
+                <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-cream-200" role="meter" aria-valuenow={Math.round(report.ai.confidence * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={t('review.confidence')}>
+                  <div className="h-full rounded-full bg-harvest-400" style={{ width: formatConfidence(report.ai.confidence) }} />
+                </div>
+              </>
+            ) : (
+              <p className="text-forest-700">{t('review.noAiBody')}</p>
+            )}
+            {report.alternatives.length > 0 && (
+              <>
+                <p className="mt-5 text-sm text-forest-600">{t('review.alternatives')}</p>
+                <p className="mt-1 flex flex-wrap gap-x-4 text-forest-900">
+                  {report.alternatives.map((a) => (
+                    <span key={a.disease}>
+                      {a.disease === 'Other' ? t('review.other') : a.disease} <span className="text-forest-600">{formatConfidence(a.confidence)}</span>
+                    </span>
+                  ))}
+                </p>
+              </>
+            )}
           </Card>
 
           <Card>
@@ -231,7 +244,7 @@ function Timeline({ report }: { report: FieldReport }) {
       done: true,
       time: formatTime(aiAt),
       title: t('review.steps.ai'),
-      body: `${formatConfidence(report.ai.confidence)} · ${report.ai.disease}`,
+      body: report.ai ? `${formatConfidence(report.ai.confidence)} · ${report.ai.disease}` : t('review.noAi'),
     },
     report.status === 'pending'
       ? { done: false, time: t('review.steps.now'), title: t('review.steps.waiting'), body: t('review.steps.waitingBody') }

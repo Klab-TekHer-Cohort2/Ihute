@@ -14,7 +14,7 @@ export function AdminOverview() {
   const { reports, alerts, users, reset } = useDemoStore()
 
   const reviewed = reports.filter((r) => r.status === 'verified' || r.status === 'rejected')
-  const agreed = reports.filter((r) => r.status === 'verified' && r.confirmedDisease === r.ai.disease).length
+  const agreed = reports.filter((r) => r.status === 'verified' && r.confirmedDisease === r.ai?.disease).length
   const verifiedCount = reports.filter((r) => r.status === 'verified').length
   const agreement = verifiedCount ? agreed / verifiedCount : 0
 

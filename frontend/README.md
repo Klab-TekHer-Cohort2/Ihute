@@ -68,8 +68,11 @@ src/
 
 ## Demo mode
 
-The backend is not connected yet. Screens read and write demo data held in the browser
-(`src/stores/demo.ts`, seeded from `src/lib/demo-data.ts`), so the whole flow works:
+Most screens read and write demo data held in the browser
+(`src/stores/demo.ts`, seeded from `src/lib/demo-data.ts`). Photo diagnosis calls the
+backend's `POST /api/v1/predict` endpoint and currently supports maize and potato.
+Start the FastAPI backend to use image classification; the Vite proxy forwards `/api/*`
+to `http://localhost:8000`. Description-only reports continue to use demo data:
 a farmer's report appears in the officer queue, the officer verifies it and approves an alert,
 and the farmer then sees the alert. Use the demo buttons on the sign-in page to switch roles;
 the admin page has a "Reset demo data" button. Places to plug in the API are marked `TODO`.

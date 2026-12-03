@@ -234,6 +234,7 @@
       "chooseCrop": "Which crop?",
       "takePhoto": "Take a photo",
       "photoTip": "Get close to the sick leaf, in daylight, with the problem in focus.",
+      "classifierCropSupport": "Photo diagnosis currently supports maize and potato. For other crops, describe the problem without a photo.",
       "preview": "Photo preview",
       "retake": "Take again",
       "remove": "Remove photo",
@@ -244,9 +245,17 @@
       "errors": {
         "notImage": "That file is not a photo. Please choose an image.",
         "crop": "Choose the crop first.",
-        "photo": "Add a photo or describe the problem."
+        "photo": "Add a photo or describe the problem.",
+        "unsupportedCrop": "Photo diagnosis currently supports maize and potato. Remove the photo to send a description-only report for this crop.",
+        "cropMismatch": "The photo looks like {{crop}}. Check the selected crop or take another photo.",
+        "uncertain": "We couldn't identify the leaf clearly. Try a close-up photo of a single leaf in daylight.",
+        "classifierUnavailable": "The image checker is unavailable right now. Please try again later.",
+        "classifierUnreachable": "Couldn't reach the image checker. Check your connection and try again.",
+        "fileTooLarge": "This photo is too large to analyze. Choose a smaller image.",
+        "classifierFailed": "The photo couldn't be analyzed. Please try again."
       },
       "analyzing": "Checking your photo…",
+      "sending": "Sending report…",
       "submit": "Send report",
       "sentTitle": "Report #{{id}} sent",
       "sentBody": "Your local officer will review it and send you advice.",
@@ -258,7 +267,12 @@
         "2": "Remove badly affected leaves and keep them away from healthy plants.",
         "3": "Do not spray pesticide before your officer confirms the problem."
       },
-      "another": "Report another problem"
+      "another": "Report another problem",
+      "model": {
+        "healthy": "Healthy: no disease found",
+        "noPhoto": "Sent without a photo, so IHUTE did not check it",
+        "officerWillCheck": "Your officer will look at your report and reply."
+      }
     },
     "alerts": {
       "title": "Alerts",
@@ -413,7 +427,9 @@
       "waiting": "Waiting for review",
       "waitingBody": "An officer is checking the photo and the AI result."
     },
-    "defaultAdvice": "Check other plants. Keep the photo; an officer will visit before you choose a pesticide."
+    "defaultAdvice": "Check other plants. Keep the photo; an officer will visit before you choose a pesticide.",
+    "noAi": "Not checked by the model",
+    "noAiBody": "This report was sent without a photo, so the image model did not check it."
   },
   "alertForm": {
     "defaultMessage": "Check your crops. If you see these signs, take a photo and ask your officer. Do not use pesticide without advice from an agricultural officer.",

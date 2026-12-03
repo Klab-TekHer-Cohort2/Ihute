@@ -15,6 +15,7 @@ logger = logging.getLogger("ihute.predict")
 class PredictResponse(BaseModel):
     crop: str = Field(..., examples=["maize"])
     prediction: str = Field(..., examples=["Common rust"])
+    label: str = Field(..., examples=["Corn_(maize)___Common_rust_"])
     confidence: float = Field(..., ge=0.0, le=1.0, examples=[0.92])
 
 

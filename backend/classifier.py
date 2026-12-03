@@ -84,6 +84,7 @@ class ImageClassifier:
     def __init__(self) -> None:
         self._model = None
         self._labels: list[tuple[str, str]] = []
+        self._raw_labels: list[str] = []
         self._transform = None
         self._lock = threading.Lock()
 
@@ -106,7 +107,8 @@ class ImageClassifier:
                 mapping_file, weights_file = _mapping_path(), _model_path()
                 with open(mapping_file, "r", encoding="utf-8") as fh:
                     mapping = json.load(fh)
-                labels = [parse_label(mapping[str(i)]) for i in range(len(mapping))]
+                raw_labels = [mapping[str(i)] for i in range(len(mapping))]
+                labels = [parse_label(raw) for raw in raw_labels]
 
                 model = models.efficientnet_b0(weights=None)  # no download; we load our own weights
                 model.classifier[1] = nn.Linear(model.classifier[1].in_features, len(labels))
@@ -121,7 +123,7 @@ class ImageClassifier:
                         transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD),
                     ]
                 )
-                self._labels, self._model = labels, model
+                self._labels, self._raw_labels, self._model = labels, raw_labels, model
                 logger.info("Classifier loaded (%d classes) from %s", len(labels), weights_file)
             except Exception:
                 # Full details go to the server log only; the client gets a safe message.
@@ -131,7 +133,11 @@ class ImageClassifier:
                 ) from None
 
     def predict(self, image_bytes: bytes) -> dict:
-        """Return {"crop", "prediction", "confidence"} for one image's raw bytes."""
+        """Return {"crop", "prediction", "label", "confidence"} for one image's raw bytes.
+
+        ``label`` is the raw class name (e.g. "Potato___Late_blight"); the IHUTE assistant
+        understands it better than the readable ``prediction``.
+        """
         image = self._decode(image_bytes)
         self.load()
         import torch
@@ -150,7 +156,8 @@ class ImageClassifier:
                 "Please upload a clear, close-up photo of a single maize or potato leaf.",
             )
         crop, disease = self._labels[int(index)]
-        return {"crop": crop, "prediction": disease, "confidence": round(confidence, 4)}
+        label = self._raw_labels[int(index)]
+        return {"crop": crop, "prediction": disease, "label": label, "confidence": round(confidence, 4)}
 
     @staticmethod
     def _decode(image_bytes: bytes) -> Image.Image:

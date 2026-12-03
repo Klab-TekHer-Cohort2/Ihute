@@ -73,6 +73,7 @@ export type ReportStatus = 'pending' | 'needs_photo' | 'verified' | 'rejected'
 export interface ReportCandidate {
   disease: string
   confidence: number // 0..1
+  label?: string // raw image-model class, e.g. "Potato___Late_blight"
 }
 
 export interface FieldReport {
@@ -84,7 +85,7 @@ export interface FieldReport {
   submittedAt: string
   imageUrl?: string
   description?: string
-  ai: ReportCandidate
+  ai?: ReportCandidate // missing when the image model did not run or was not sure
   alternatives: ReportCandidate[]
   status: ReportStatus
   confirmedDisease?: string
