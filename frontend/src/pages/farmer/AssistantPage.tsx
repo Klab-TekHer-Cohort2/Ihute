@@ -1,65 +1,151 @@
-import { Mic, MicOff, Send, Sparkles } from 'lucide-react'
+import { LoaderCircle, Mic, MicOff, Send, Sparkles, Square, Volume2 } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AssistantAnswerText } from '@/components/AssistantAnswer'
 import { PageHeader } from '@/components/ui/Card'
-import { askAssistant, assistantErrorKey, assistantHealth, replyLanguage, type AssistantAnswer } from '@/lib/assistant'
+import { askAssistant, assistantErrorKey, assistantHealth, replyLanguage, type AssistantAnswer, type ReplyLanguage } from '@/lib/assistant'
 import { cn } from '@/lib/utils'
+import { assistantVoiceHealth, synthesizeAssistantAnswer, transcribeAssistantRecording, voiceErrorKey } from '@/lib/voice'
+import { useAuthStore } from '@/stores/auth'
 
 interface Message {
   id: number
   from: 'me' | 'bot'
   text: string
   data?: AssistantAnswer // IHUTE answer (bot only)
+  replyLanguage?: ReplyLanguage
   error?: boolean
 }
 
-const TOPICS = ['armyworm', 'blight', 'fertilizer', 'planting'] as const
-
-// Minimal typing for the Web Speech API (not in TS's DOM lib everywhere).
-type Recognition = {
-  lang: string
-  interimResults: boolean
-  onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void
-  onend: () => void
-  start: () => void
-  stop: () => void
-}
-const getRecognition = (): (new () => Recognition) | undefined =>
-  (window as unknown as Record<string, new () => Recognition>).SpeechRecognition ??
-  (window as unknown as Record<string, new () => Recognition>).webkitSpeechRecognition
+const TOPICS = ['armyworm', 'potatoDisease', 'potatoStorage', 'beansCare'] as const
+const MAX_RECORDING_MS = 120_000
 
 export function AssistantPage() {
   const { t, i18n } = useTranslation()
   const [messages, setMessages] = useState<Message[]>(() => [{ id: 0, from: 'bot', text: t('farmer.assistant.welcome') }])
   const [input, setInput] = useState('')
   const [typing, setTyping] = useState(false)
-  const [listening, setListening] = useState(false)
-  const recRef = useRef<Recognition | null>(null)
+  const [recording, setRecording] = useState(false)
+  const [requestingMic, setRequestingMic] = useState(false)
+  const [transcribing, setTranscribing] = useState(false)
+  const [voiceError, setVoiceError] = useState<string | null>(null)
+  const [synthesizingId, setSynthesizingId] = useState<number | null>(null)
+  const [playingId, setPlayingId] = useState<number | null>(null)
+  const recorderRef = useRef<MediaRecorder | null>(null)
+  const streamRef = useRef<MediaStream | null>(null)
+  const chunksRef = useRef<Blob[]>([])
+  const recordTimerRef = useRef<number | null>(null)
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const audioUrlRef = useRef<string | null>(null)
+  const mountedRef = useRef(true)
   const endRef = useRef<HTMLDivElement>(null)
-  const SpeechRecognition = getRecognition()
   const [health, setHealth] = useState<string | null>(null)
+  const [voiceHealth, setVoiceHealth] = useState<'checking' | 'ready' | 'not_configured' | 'offline'>('checking')
+  const token = useAuthStore((state) => state.token)
+  const canUseVoice = Boolean(token && token !== 'demo-token')
+  const recordingSupported = typeof navigator !== 'undefined'
+    && Boolean(navigator.mediaDevices?.getUserMedia)
+    && typeof MediaRecorder !== 'undefined'
 
   useEffect(() => {
     assistantHealth()
       .then((h) => setHealth(h.status))
       .catch(() => setHealth('offline'))
+    assistantVoiceHealth()
+      .then((h) => setVoiceHealth(h.status === 'configured' ? 'ready' : 'not_configured'))
+      .catch(() => setVoiceHealth('offline'))
   }, [])
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [messages, typing])
 
-  /** Sends the question to our backend, which asks the IHUTE RAG service (20-60 s). */
-  const ask = async (text: string) => {
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      if (recordTimerRef.current !== null) window.clearTimeout(recordTimerRef.current)
+      const recorder = recorderRef.current
+      if (recorder && recorder.state !== 'inactive') {
+        recorder.onstop = null
+        recorder.stop()
+      }
+      streamRef.current?.getTracks().forEach((track) => track.stop())
+      audioRef.current?.pause()
+      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current)
+    }
+  }, [])
+
+  const playAnswer = async (message: Message) => {
+    if (synthesizingId !== null) return
+    if (playingId === message.id) {
+      audioRef.current?.pause()
+      audioRef.current = null
+      setPlayingId(null)
+      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current)
+      audioUrlRef.current = null
+      return
+    }
+
+    audioRef.current?.pause()
+    if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current)
+    audioRef.current = null
+    audioUrlRef.current = null
+    setPlayingId(null)
+    setVoiceError(null)
+    setSynthesizingId(message.id)
+    try {
+      const blob = await synthesizeAssistantAnswer(message.text)
+      if (!mountedRef.current) return
+      const audioUrl = URL.createObjectURL(blob)
+      const audio = new Audio(audioUrl)
+      audioUrlRef.current = audioUrl
+      audioRef.current = audio
+      audio.onended = () => {
+        audioRef.current = null
+        if (mountedRef.current) setPlayingId(null)
+        if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current)
+        audioUrlRef.current = null
+      }
+      audio.onerror = () => {
+        audioRef.current = null
+        if (mountedRef.current) {
+          setPlayingId(null)
+          setVoiceError('farmer.assistant.errors.voiceGeneric')
+        }
+        if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current)
+        audioUrlRef.current = null
+      }
+      await audio.play()
+      if (mountedRef.current) setPlayingId(message.id)
+    } catch (error) {
+      if (mountedRef.current) setVoiceError(voiceErrorKey(error))
+    } finally {
+      if (mountedRef.current) setSynthesizingId(null)
+    }
+  }
+
+  /** Sends a question to RAG; voice questions receive a spoken Kinyarwanda answer. */
+  const ask = async (text: string, speakResponse = false) => {
     const q = text.trim()
     if (!q || typing) return
+    const language = speakResponse ? 'rw' : replyLanguage(i18n.language)
     setMessages((m) => [...m, { id: Date.now(), from: 'me', text: q }])
     setInput('')
     setTyping(true)
     try {
-      const data = await askAssistant(q, replyLanguage(i18n.language))
-      setMessages((m) => [...m, { id: Date.now() + 1, from: 'bot', text: data.answer, data }])
+      const data = await askAssistant(q, language)
+      const answer: Message = {
+        id: Date.now() + 1,
+        from: 'bot',
+        text: data.answer,
+        data,
+        replyLanguage: language,
+      }
+      setMessages((m) => [...m, answer])
+      if (speakResponse && !['english', 'english_notice'].includes(data.answer_mode ?? '')) {
+        await playAnswer(answer)
+      }
     } catch (err) {
       setMessages((m) => [...m, { id: Date.now() + 1, from: 'bot', text: t(assistantErrorKey(err)), error: true }])
     } finally {
@@ -67,17 +153,75 @@ export function AssistantPage() {
     }
   }
 
-  const toggleMic = () => {
-    if (!SpeechRecognition) return
-    if (listening) return recRef.current?.stop()
-    const rec = new SpeechRecognition()
-    rec.lang = i18n.language === 'en' ? 'en-US' : 'rw-RW'
-    rec.interimResults = false
-    rec.onresult = (e) => setInput(e.results[0][0].transcript)
-    rec.onend = () => setListening(false)
-    recRef.current = rec
-    setListening(true)
-    rec.start()
+  const stopRecording = () => {
+    if (recordTimerRef.current !== null) {
+      window.clearTimeout(recordTimerRef.current)
+      recordTimerRef.current = null
+    }
+    if (recorderRef.current?.state === 'recording') recorderRef.current.stop()
+  }
+
+  const startRecording = async () => {
+    if (!recordingSupported || !canUseVoice || typing || transcribing || requestingMic) return
+    setVoiceError(null)
+    setRequestingMic(true)
+    let stream: MediaStream | null = null
+    try {
+      const acquiredStream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      stream = acquiredStream
+      if (!mountedRef.current) {
+        acquiredStream.getTracks().forEach((track) => track.stop())
+        return
+      }
+      streamRef.current = acquiredStream
+      const mimeType = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm']
+        .find((type) => MediaRecorder.isTypeSupported(type))
+      const recorder = new MediaRecorder(acquiredStream, mimeType ? { mimeType } : undefined)
+      recorderRef.current = recorder
+      chunksRef.current = []
+      recorder.ondataavailable = (event) => {
+        if (event.data.size) chunksRef.current.push(event.data)
+      }
+      recorder.onstop = async () => {
+        acquiredStream.getTracks().forEach((track) => track.stop())
+        streamRef.current = null
+        recorderRef.current = null
+        if (!mountedRef.current) return
+        setRecording(false)
+        const recordingBlob = new Blob(chunksRef.current, { type: recorder.mimeType })
+        chunksRef.current = []
+        if (!recordingBlob.size) {
+          setVoiceError('farmer.assistant.errors.noSpeech')
+          return
+        }
+        setTranscribing(true)
+        try {
+          const transcript = await transcribeAssistantRecording(recordingBlob)
+          if (mountedRef.current) await ask(transcript, true)
+        } catch (error) {
+          if (mountedRef.current) setVoiceError(voiceErrorKey(error))
+        } finally {
+          if (mountedRef.current) setTranscribing(false)
+        }
+      }
+      recorder.start()
+      setRecording(true)
+      recordTimerRef.current = window.setTimeout(stopRecording, MAX_RECORDING_MS)
+    } catch (error) {
+      stream?.getTracks().forEach((track) => track.stop())
+      streamRef.current = null
+      const denied = error instanceof DOMException && error.name === 'NotAllowedError'
+      if (mountedRef.current) {
+        setVoiceError(denied ? 'farmer.assistant.errors.micPermission' : 'farmer.assistant.errors.voiceGeneric')
+      }
+    } finally {
+      if (mountedRef.current) setRequestingMic(false)
+    }
+  }
+
+  const toggleRecording = () => {
+    if (recording) stopRecording()
+    else void startRecording()
   }
 
   const submit = (e: FormEvent) => {
@@ -108,7 +252,23 @@ export function AssistantPage() {
                   : 'rounded-bl-md bg-brand-50 text-forest-900',
             )}
           >
-            {m.data ? <AssistantAnswerText data={m.data} /> : m.text}
+            <div>{m.data ? <AssistantAnswerText data={m.data} /> : m.text}</div>
+            {canUseVoice && m.data && m.replyLanguage === 'rw' && !['english', 'english_notice'].includes(m.data.answer_mode ?? '') && (
+                <button
+                  type="button"
+                  onClick={() => void playAnswer(m)}
+                  disabled={voiceHealth !== 'ready' || synthesizingId !== null}
+                  aria-label={t(playingId === m.id ? 'farmer.assistant.stopAudio' : 'farmer.assistant.playAudio')}
+                  className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-medium text-brand-800 hover:bg-brand-100 disabled:opacity-50"
+                >
+                  {synthesizingId === m.id
+                    ? <LoaderCircle className="size-5 animate-spin" />
+                    : playingId === m.id
+                      ? <Square className="size-4 fill-current" />
+                      : <Volume2 className="size-5" />}
+                  {t(synthesizingId === m.id ? 'farmer.assistant.preparingAudio' : playingId === m.id ? 'farmer.assistant.stopAudio' : 'farmer.assistant.playAudio')}
+                </button>
+            )}
           </div>
         ))}
         {typing && (
@@ -146,29 +306,52 @@ export function AssistantPage() {
           aria-label={t('farmer.assistant.placeholder')}
           className="h-14 min-w-0 flex-1 rounded-2xl border border-brand-200 bg-white px-5 text-[15px] outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-200/60"
         />
-        {SpeechRecognition && (
+        {recordingSupported && canUseVoice && (
           <button
             type="button"
-            onClick={toggleMic}
-            aria-pressed={listening}
-            aria-label={t(listening ? 'farmer.assistant.stopMic' : 'farmer.assistant.mic')}
+            onClick={toggleRecording}
+            disabled={voiceHealth !== 'ready' || typing || transcribing || requestingMic || playingId !== null || synthesizingId !== null}
+            aria-pressed={recording}
+            aria-label={t(recording ? 'farmer.assistant.stopMic' : 'farmer.assistant.mic')}
             className={cn(
               'grid size-14 shrink-0 place-items-center rounded-2xl transition',
-              listening ? 'bg-harvest-400 text-forest-900' : 'bg-[#f6e9d3] text-forest-900 hover:bg-[#f1dfc0]',
+              recording ? 'bg-harvest-400 text-forest-900' : 'bg-[#f6e9d3] text-forest-900 hover:bg-[#f1dfc0]',
+              (typing || transcribing) && 'cursor-not-allowed opacity-50',
             )}
           >
-            {listening ? <MicOff className="size-6" /> : <Mic className="size-6" />}
+            {recording
+              ? <MicOff className="size-6" />
+              : requestingMic
+                ? <LoaderCircle className="size-6 animate-spin" />
+                : <Mic className="size-6" />}
           </button>
         )}
         <button
           type="submit"
-          disabled={!input.trim() || typing}
+          disabled={!input.trim() || typing || recording || transcribing}
           aria-label={t('farmer.assistant.send')}
           className="grid size-14 shrink-0 place-items-center rounded-2xl bg-brand-600 text-white transition hover:bg-brand-700 disabled:opacity-40"
         >
           <Send className="size-5" />
         </button>
       </form>
+      <p className="mt-2 text-sm text-forest-600">
+        {t(!canUseVoice
+          ? 'farmer.assistant.voiceNeedsAccount'
+          : !recordingSupported
+            ? 'farmer.assistant.voiceUnsupported'
+            : voiceHealth === 'checking'
+              ? 'farmer.assistant.voiceChecking'
+              : voiceHealth === 'not_configured'
+                ? 'farmer.assistant.voiceSetupRequired'
+                : voiceHealth === 'offline'
+                  ? 'farmer.assistant.voiceOffline'
+                  : recording
+                    ? 'farmer.assistant.recording'
+                    : 'farmer.assistant.voiceHint')}
+      </p>
+      {transcribing && <p role="status" className="mt-2 text-sm text-forest-700">{t('farmer.assistant.transcribing')}</p>}
+      {voiceError && <p role="alert" className="mt-2 rounded-xl bg-red-50 p-3 text-sm text-red-800">{t(voiceError)}</p>}
     </div>
   )
 }

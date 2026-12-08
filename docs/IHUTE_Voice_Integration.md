@@ -43,10 +43,17 @@ All voice service requests use `X-Voice-API-Key`.
 - `POST /api/voice/synthesize`: authenticated TTS proxy; returns telephone-ready WAV.
 - `POST /api/voice/turn`: recording → Kinyarwanda STT → existing RAG `/ask` with
   `reply_language="rw"` → TTS → telephone-ready WAV.
+- `POST /api/voice/assistant/transcribe`: browser chat STT proxy; requires a valid
+  user Bearer token and accepts mono PCM16 WAV at 8 kHz or 16 kHz.
+- `POST /api/voice/assistant/synthesize`: browser chat TTS proxy; requires a valid
+  user Bearer token and returns playable mono PCM16 WAV.
 - `GET /api/voice/health`: reports configuration state without exposing URLs or keys.
 
-The voice routes require `IHUTE_VOICE_API_KEY`. If it is unset, voice requests fail
-closed with HTTP 503; an incorrect key returns HTTP 401.
+The direct `/transcribe`, `/synthesize`, and `/turn` routes require
+`X-Voice-API-Key` for trusted integrations such as FreeSWITCH. The assistant chat
+routes use the user's backend Bearer token instead; they forward the private
+`IHUTE_VOICE_API_KEY` from the backend and never expose it to the browser. If the
+backend key is unset, model requests fail closed with HTTP 503.
 
 ## Expose the existing notebook functions from Colab
 

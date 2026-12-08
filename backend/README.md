@@ -151,8 +151,13 @@ Once the server is running, open:
 | POST | `/api/voice/transcribe` | Send a phone WAV recording to Kinyarwanda STT |
 | POST | `/api/voice/synthesize` | Convert Kinyarwanda text to FreeSWITCH-ready WAV |
 | POST | `/api/voice/turn` | STT → agricultural RAG → TTS; returns an 8 kHz mono WAV |
+| POST | `/api/voice/assistant/transcribe` | Signed-in user: transcribe an assistant voice question |
+| POST | `/api/voice/assistant/synthesize` | Signed-in user: synthesize an assistant answer |
 
-Voice routes require `X-Voice-API-Key`. Configure `IHUTE_STT_URL`,
+The assistant voice routes require a Bearer token from `/api/auth/login` or
+`/api/auth/register`; the browser never receives the voice service key. The direct
+`/transcribe`, `/synthesize`, and `/turn` routes require `X-Voice-API-Key` for
+trusted integrations such as the FreeSWITCH bridge. Configure `IHUTE_STT_URL`,
 `IHUTE_TTS_URL`, and `IHUTE_VOICE_API_KEY` in the backend environment. See
 [the voice integration guide](../docs/IHUTE_Voice_Integration.md) for Colab setup,
 audio formats, the local FreeSWITCH bridge, and the call-loop setup. The FreeSWITCH

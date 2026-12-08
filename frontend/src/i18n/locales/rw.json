@@ -19,7 +19,7 @@
   },
   "auth": {
     "login": "Injira",
-    "continueAs": "Komeza nka (igerageza)",
+    "continueAs": "Komeza nka (igerageza ry'iterambere)",
     "tabsLabel": "Injira cyangwa ufungure konti",
     "tabs": {
       "signIn": "Injira",
@@ -59,29 +59,17 @@
     },
     "register": {
       "title": "Fungura konti nshya",
-      "subtitle": "Fungura konti y'umuhinzi cyangwa koperative kuri IHUTE",
-      "category": "Hitamo icyiciro cyawe",
-      "landLocation": "Ahantu umurima uherereye",
-      "workArea": "Aho ukorera",
+      "subtitle": "Fungura konti y'umuhinzi kuri IHUTE",
+      "farmerOnly": "Abahinzi ni bo bashobora kwifungurira konti. Kugira ngo uhabwe konti y'umujyanama cyangwa umuyobozi, saba umuyobozi wa sisitemu.",
+      "landLocation": "Aho uherereye",
       "terms": "Nemeye amabwiriza n'amategeko agenga IHUTE",
       "submit": "Fungura konti"
     },
-    "categories": {
-      "farmer": {
-        "title": "Umuhinzi / Koperative",
-        "body": "Umuhinzi muto cyangwa koperative"
-      },
-      "officer": {
-        "title": "Umukozi wa RAB",
-        "body": "Umujyanama mu buhinzi cyangwa umukozi"
-      }
-    },
     "fields": {
-      "identifier": "Telefone, imeli cyangwa indangamuntu",
+      "identifier": "Telefone cyangwa imeli",
       "password": "Ijambo ry'ibanga cyangwa PIN",
       "firstName": "Izina rya mbere",
       "lastName": "Izina rya kabiri",
-      "nationalId": "Nomero y'indangamuntu (imibare 16)",
       "contact": "Telefone cyangwa imeli",
       "district": "Akarere",
       "sector": "Umurenge"
@@ -95,16 +83,19 @@
       "newPassword": "Hanga ijambo ry'ibanga rikomeye"
     },
     "hints": {
-      "nationalId": "Iboneka imbere ku ndangamuntu yawe",
       "password": "Nibura inyuguti {{min}}"
     },
     "errors": {
       "required": "Iki gice kirakenewe",
-      "identifier": "Andika nomero ya telefone, imeli cyangwa indangamuntu nyayo",
+      "identifier": "Andika nomero ya telefone cyangwa imeli nyayo",
       "password": "Rigomba kugira nibura inyuguti {{min}}",
-      "nationalId": "Indangamuntu igira imibare 16",
       "contact": "Andika telefone nyayo (07X XXX XXXX) cyangwa imeli",
-      "terms": "Emera amabwiriza kugira ngo ukomeze"
+      "terms": "Emera amabwiriza kugira ngo ukomeze",
+      "invalidCredentials": "Telefoni/imeli cyangwa ijambo ry'ibanga si byo.",
+      "accountExists": "Konti ikoresha iyo telefone cyangwa imeli isanzwe ihari.",
+      "invalidData": "Reba amakuru wanditse wongere ugerageze.",
+      "unavailable": "Ntitwashoboye kugera kuri IHUTE. Reba interineti wongere ugerageze.",
+      "generic": "Habaye ikibazo. Ongera ugerageze."
     },
     "showPassword": "Erekana ijambo ry'ibanga",
     "hidePassword": "Hisha ijambo ry'ibanga",
@@ -261,12 +252,6 @@
       "sentBody": "Umujyanama wo hafi yawe arayisuzuma akakoherereza inama.",
       "aiThinks": "IHUTE itekereza ko ari",
       "notConfirmed": "Ibi ntibiremezwa. Tegereza igisubizo cy'umujyanama mbere yo gukoresha umuti.",
-      "whatNow": "Icyo wakora ubu",
-      "advice": {
-        "1": "Reba ibindi bimera mu murima wawe, umenye umubare w'ibifite ibimenyetso nk'ibi.",
-        "2": "Kura amababi yangiritse cyane, uyashyire kure y'ibimera bizima.",
-        "3": "Ntutere umuti mbere y'uko umujyanama yemeza ikibazo."
-      },
       "another": "Tanga ikindi kibazo",
       "model": {
         "healthy": "Kimeze neza: nta ndwara yabonetse",
@@ -287,22 +272,46 @@
       "subtitle": "Baza ikibazo icyo ari cyo cyose ku buhinzi mu Kinyarwanda cyangwa mu Cyongereza.",
       "welcome": "Muraho! Ndi umujyanama wa IHUTE. Mbaza ku byonnyi, indwara, ifumbire cyangwa igihe cyo gutera.",
       "typing": "Umujyanama arandika",
-      "placeholder": "Andika ikibazo cyawe…",
-      "mic": "Vuga ikibazo cyawe",
-      "stopMic": "Hagarika kumva",
+      "placeholder": "Andika ikibazo cyawe ku buhinzi…",
+      "mic": "Fata amajwi y'ikibazo mu Kinyarwanda",
+      "stopMic": "Hagarika gufata amajwi",
+      "recording": "Turafata amajwi. Kanda mikoro urangize (nturenze iminota 2).",
+      "voiceHint": "Vuga mu Kinyarwanda. Urahagarika gufata amajwi, IHUTE yohereza ikibazo ikagusubiza mu ijwi. Kanda mikoro nanone kugira ngo ukomeze ikiganiro.",
+      "voiceNeedsAccount": "Injira ukoresheje konti ya IHUTE kugira ngo ukoreshe ijwi. Konti z'igerageza zikoresha inyandiko gusa.",
+      "voiceUnsupported": "Iyi browser ntishobora gufata amajwi. Ushobora kwandika ikibazo.",
+      "voiceChecking": "Turagenzura niba serivisi y'amajwi ikora…",
+      "voiceSetupRequired": "Serivisi y'amajwi ntiyashyizweho kuri server. Shyiraho kandi utangize serivisi zo kumva no kuvuga Ikinyarwanda, wongere utangize backend.",
+      "voiceOffline": "Ntitwashoboye kugenzura serivisi y'amajwi. Ongera ugerageze nyuma.",
+      "transcribing": "Turandika ibyo wavuze…",
+      "playAudio": "Umva igisubizo",
+      "stopAudio": "Hagarika ijwi",
+      "preparingAudio": "Turategura ijwi…",
       "send": "Ohereza",
       "suggestions": {
-        "armyworm": "Nakwirinda nkongwa nte?",
-        "blight": "Amababi y'ibirayi byanjye arirabura",
-        "fertilizer": "Ni iyihe fumbire y'ibigori?",
-        "planting": "Ibishyimbo bitererwa ryari?"
+        "armyworm": "Nakora iki ngo ndwanye nkongwa idasanzwe?",
+        "potatoDisease": "Nakora iki ngo nirinde indwara y'imvura ku birayi?",
+        "potatoStorage": "Nabika nte ibirayi?",
+        "beansCare": "Nigute nita ku murima w'ibishyimbo?"
       },
-      "answers": {
-        "armyworm": "Nkongwa irya amababi y'ibigori bikiri bito igasiga imyanda imeze nk'ivu ry'ibiti.\n• Reba ibimera 20 mu murima kabiri mu cyumweru.\n• Mena amagi n'inyo nto ukoresheje intoki.\n• Niba kimwe muri bitanu cyangiritse, baza umujyanama umuti wemewe.",
-        "blight": "Ibibara byirabura bikwira ku mababi y'ibirayi nyuma y'imvura akenshi ni ububore (late blight).\n• Kura amababi arwaye uyatabe.\n• Ntukuhire ku mababi.\n• Ohereza ifoto ukoresheje \"Tanga ikibazo\" umujyanama abyemeze akugire inama.",
-        "fertilizer": "Ku bigori, abahinzi benshi bakoresha DAP mu gutera na Urea iyo ibigori bigeze ku ivi. Ingano nyayo iterwa n'ubutaka bwawe; baza umujyanama cyangwa serivisi ya RAB yo gupima ubutaka.",
-        "planting": "Mu bice byinshi by'u Rwanda, ibishyimbo biterwa mu ntangiriro y'Igihembwe A (Nzeri) n'Igihembwe B (Gashyantare–Werurwe). Tera imvura imaze kugwa neza.",
-        "fallback": "Murakoze ku kibazo cyanyu. Nakigejeje ku mujyanama wo hafi yanyu ngo abahe igisubizo nyacyo. Ku gihingwa kirwaye, koresha \"Tanga ikibazo\" wongereho ifoto."
+      "thinking": "Turashaka igisubizo mu mfashanyigisho z'ubuhinzi…",
+      "showEnglish": "Erekana icyongereza",
+      "showTranslation": "Erekana ubusemuzi",
+      "adviceTitle": "Inama z'umujyanama wa IHUTE",
+      "status": {
+        "ready": "Umujyanama ariteguye",
+        "loading": "Umujyanama arimo gutangira",
+        "limited": "Umujyanama afite ibisubizo bike ubu",
+        "offline": "Umujyanama ntakora ubu"
+      },
+      "errors": {
+        "starting": "Umujyanama arimo gutangira, ongera ugerageze nyuma y'akanya.",
+        "unreachable": "Umujyanama ntabonetse ubu. Ongera ugerageze nyuma.",
+        "generic": "Habaye ikibazo. Ongera ugerageze.",
+        "noSpeech": "Ntabwo twumvise ibyo wavuze neza. Gerageza ahantu hatuje.",
+        "recordingTooLarge": "Amajwi ni maremare cyane. Fata amajwi magufi.",
+        "voiceUnavailable": "Serivisi y'amajwi ntikora ubu. Ongera ugerageze nyuma.",
+        "voiceGeneric": "Ntitwashoboye gukoresha ayo majwi. Ongera ugerageze.",
+        "micPermission": "Emera ko browser ikoresha mikoro, wongere ugerageze."
       }
     }
   },

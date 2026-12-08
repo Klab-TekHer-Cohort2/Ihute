@@ -3,16 +3,14 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/Button'
 import { Field, TextInput } from '@/components/ui/Field'
+import { authErrorKey, signIn, type AuthSession } from '@/lib/auth'
 import { DEMO_USERS } from '@/lib/demo-data'
-import { isValidNationalId, isValidPhoneOrEmail, MIN_PASSWORD_LENGTH, normalizePhone } from '@/lib/validation'
+import { isValidPhoneOrEmail, MIN_PASSWORD_LENGTH } from '@/lib/validation'
 import type { UserRole } from '@/types'
 import { PasswordInput } from './PasswordInput'
 
 interface Props {
-  onAuthenticated: (
-    role: UserRole,
-    identity: { fullName: string; phone: string; district?: string; sector?: string },
-  ) => void
+  onAuthenticated: (session: AuthSession) => void
 }
 
 export function SignInForm({ onAuthenticated }: Props) {
@@ -20,18 +18,26 @@ export function SignInForm({ onAuthenticated }: Props) {
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState<{ identifier?: string; password?: string }>({})
+  const [formError, setFormError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     const next: typeof errors = {}
-    if (!isValidPhoneOrEmail(identifier) && !isValidNationalId(identifier)) next.identifier = t('auth.errors.identifier')
+    if (!isValidPhoneOrEmail(identifier)) next.identifier = t('auth.errors.identifier')
     if (password.length < MIN_PASSWORD_LENGTH) next.password = t('auth.errors.password', { min: MIN_PASSWORD_LENGTH })
     setErrors(next)
+    setFormError(null)
     if (Object.keys(next).length) return
 
-    // TODO: replace with backend auth (POST /auth/login) once the API is ready.
-    const { fullName, district, sector } = DEMO_USERS.farmer
-    onAuthenticated('farmer', { fullName, district, sector, phone: normalizePhone(identifier) })
+    setSubmitting(true)
+    try {
+      onAuthenticated(await signIn(identifier.trim(), password))
+    } catch (error) {
+      setFormError(t(authErrorKey(error)))
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -40,6 +46,8 @@ export function SignInForm({ onAuthenticated }: Props) {
         <h2 className="text-2xl font-bold tracking-tight text-forest-900">{t('auth.signIn.title')}</h2>
         <p className="mt-1 text-forest-600">{t('auth.signIn.subtitle')}</p>
       </div>
+
+      {formError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{formError}</p>}
 
       <Field label={t('auth.fields.identifier')} error={errors.identifier}>
         {({ id, describedBy, invalid }) => (
@@ -76,22 +84,27 @@ export function SignInForm({ onAuthenticated }: Props) {
         </button>
       </div>
 
-      <Button type="submit" className="h-12 w-full text-base">
+      <Button type="submit" disabled={submitting} className="h-12 w-full text-base">
         {t('auth.signIn.submit')}
         <ArrowRight className="size-5" />
       </Button>
 
-      <DemoAccess
-        onPick={(role) => {
-          const { fullName, phone, district, sector } = DEMO_USERS[role]
-          onAuthenticated(role, { fullName, phone, district, sector })
-        }}
-      />
+      {import.meta.env.DEV && (
+        <DemoAccess
+          onPick={(role) => {
+            const { fullName, phone, district, sector } = DEMO_USERS[role]
+            onAuthenticated({
+              user: { id: 'demo', role, preferredLanguage: 'rw', fullName, phone, district, sector },
+              token: 'demo-token',
+            })
+          }}
+        />
+      )}
     </form>
   )
 }
 
-/** Quick entry for each role while the backend is not connected. */
+/** Development shortcuts for checking role-specific screens without an account. */
 function DemoAccess({ onPick }: { onPick: (role: UserRole) => void }) {
   const { t } = useTranslation()
   return (

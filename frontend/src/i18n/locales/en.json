@@ -19,7 +19,7 @@
   },
   "auth": {
     "login": "Log in",
-    "continueAs": "Continue as (demo)",
+    "continueAs": "Continue as (development demo)",
     "tabsLabel": "Sign in or create an account",
     "tabs": {
       "signIn": "Sign in",
@@ -59,29 +59,17 @@
     },
     "register": {
       "title": "Create a new account",
-      "subtitle": "Create your IHUTE farmer or cooperative account",
-      "category": "Select user category",
-      "landLocation": "Land location & plot",
-      "workArea": "Work area",
+      "subtitle": "Create your IHUTE farmer account",
+      "farmerOnly": "Farmer accounts can be created here. Ask an administrator for an officer or admin account.",
+      "landLocation": "Your location",
       "terms": "I accept the IHUTE Terms & Privacy Policy",
       "submit": "Create account"
     },
-    "categories": {
-      "farmer": {
-        "title": "Farmer / Cooperative",
-        "body": "Smallholder farmer or agri-coop"
-      },
-      "officer": {
-        "title": "RAB officer",
-        "body": "Extension agronomist or officer"
-      }
-    },
     "fields": {
-      "identifier": "Phone, email or National ID",
+      "identifier": "Phone or email",
       "password": "Password or PIN",
       "firstName": "First name",
       "lastName": "Last name",
-      "nationalId": "National ID (16 digits)",
       "contact": "Phone or email",
       "district": "District",
       "sector": "Sector"
@@ -95,16 +83,19 @@
       "newPassword": "Choose a strong password"
     },
     "hints": {
-      "nationalId": "Found on the front of your ID card",
       "password": "At least {{min}} characters"
     },
     "errors": {
       "required": "This field is required",
-      "identifier": "Enter a valid Rwandan phone number, email or National ID",
+      "identifier": "Enter a valid Rwandan phone number or email",
       "password": "Must be at least {{min}} characters",
-      "nationalId": "A National ID has 16 digits",
       "contact": "Enter a valid phone number (07X XXX XXXX) or email",
-      "terms": "Please accept the terms to continue"
+      "terms": "Please accept the terms to continue",
+      "invalidCredentials": "The phone/email or password is incorrect.",
+      "accountExists": "An account with that phone or email already exists.",
+      "invalidData": "Check the details and try again.",
+      "unavailable": "Could not connect to IHUTE. Check your connection and try again.",
+      "generic": "Something went wrong. Please try again."
     },
     "showPassword": "Show password",
     "hidePassword": "Hide password",
@@ -261,12 +252,6 @@
       "sentBody": "Your local officer will review it and send you advice.",
       "aiThinks": "IHUTE thinks it may be",
       "notConfirmed": "This is not confirmed yet. Wait for the officer's answer before using any pesticide.",
-      "whatNow": "What to do now",
-      "advice": {
-        "1": "Check the rest of your field and note how many plants show the same signs.",
-        "2": "Remove badly affected leaves and keep them away from healthy plants.",
-        "3": "Do not spray pesticide before your officer confirms the problem."
-      },
       "another": "Report another problem",
       "model": {
         "healthy": "Healthy: no disease found",
@@ -287,22 +272,26 @@
       "subtitle": "Ask any farming question in Kinyarwanda or English.",
       "welcome": "Hello! I'm the IHUTE assistant. Ask me about pests, diseases, fertilizer or planting.",
       "typing": "Assistant is typing",
-      "placeholder": "Type your question…",
-      "mic": "Speak your question",
-      "stopMic": "Stop listening",
+      "placeholder": "Type your farming question…",
+      "mic": "Record a voice question in Kinyarwanda",
+      "stopMic": "Stop recording",
+      "recording": "Recording. Tap the microphone to finish (maximum 2 minutes).",
+      "voiceHint": "Speak in Kinyarwanda. When you stop recording, IHUTE sends your question and speaks its answer. Tap the microphone again for another turn.",
+      "voiceNeedsAccount": "Sign in with a real IHUTE account to use voice. Development demo accounts are text-only.",
+      "voiceUnsupported": "Voice recording is not supported in this browser. You can still type your question.",
+      "voiceChecking": "Checking voice service availability…",
+      "voiceSetupRequired": "Voice is not configured on the server. Configure and start the Kinyarwanda speech services, then restart the backend.",
+      "voiceOffline": "The voice service status could not be checked. Please try again later.",
+      "transcribing": "Transcribing your voice…",
+      "playAudio": "Listen to answer",
+      "stopAudio": "Stop audio",
+      "preparingAudio": "Preparing audio…",
       "send": "Send",
       "suggestions": {
-        "armyworm": "How do I control fall armyworm?",
-        "blight": "My potato leaves are going black",
-        "fertilizer": "Which fertilizer for maize?",
-        "planting": "When should I plant beans?"
-      },
-      "answers": {
-        "armyworm": "Fall armyworm (nkongwa) eats young maize leaves and leaves sawdust-like droppings.\n• Check 20 plants across your field twice a week.\n• Crush egg masses and young larvae by hand.\n• If more than 1 in 5 plants is damaged, ask your officer which approved product to use.",
-        "blight": "Black, spreading patches on potato leaves after rain are often late blight.\n• Remove and bury affected leaves.\n• Don't water the leaves.\n• Send a photo with \"Report a problem\" so an officer can confirm and advise on spraying.",
-        "fertilizer": "For maize, many farmers use DAP at planting and Urea when plants are knee high. Exact amounts depend on your soil, so ask your officer or the RAB soil test service.",
-        "planting": "In most of Rwanda, beans are planted at the start of Season A (September) and Season B (February–March). Plant when the rains are steady.",
-        "fallback": "Thanks for your question. I've noted it for your local officer, who can give you a precise answer. For a sick plant, use \"Report a problem\" and add a photo."
+        "armyworm": "What can I do to control fall armyworm?",
+        "potatoDisease": "How can I prevent rainy-season disease in potatoes?",
+        "potatoStorage": "How should I store potatoes?",
+        "beansCare": "How do I care for a bean field?"
       },
       "thinking": "Looking for an answer in the farming guides. This can take up to a minute…",
       "showEnglish": "Show English",
@@ -317,7 +306,12 @@
       "errors": {
         "starting": "The assistant is starting up, please try again in a minute.",
         "unreachable": "The assistant cannot be reached right now. Please try again later.",
-        "generic": "Something went wrong. Please try again."
+        "generic": "Something went wrong. Please try again.",
+        "noSpeech": "We couldn't recognize speech. Try again in a quiet place.",
+        "recordingTooLarge": "That recording is too long. Please record a shorter question.",
+        "voiceUnavailable": "Voice services are unavailable right now. Please try again later.",
+        "voiceGeneric": "We couldn't process the voice request. Please try again.",
+        "micPermission": "Allow microphone access in your browser settings, then try again."
       }
     }
   },

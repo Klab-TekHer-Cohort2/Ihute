@@ -1,27 +1,17 @@
-import { ArrowRight, BadgeCheck, Check, IdCard, MapPin, Phone, Sprout, UserRound, type LucideIcon } from 'lucide-react'
+import { ArrowRight, MapPin, Phone, UserRound } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/Button'
 import { Field, Select, TextInput } from '@/components/ui/Field'
+import { authErrorKey, registerFarmer, type AuthSession } from '@/lib/auth'
 import { PROVINCES } from '@/lib/rwanda'
 import { cn } from '@/lib/utils'
-import {
-  formatNationalId,
-  isValidNationalId,
-  isValidPhoneOrEmail,
-  MIN_PASSWORD_LENGTH,
-  normalizePhone,
-} from '@/lib/validation'
-import type { UserRole } from '@/types'
+import { isValidPhoneOrEmail, MIN_PASSWORD_LENGTH, normalizePhone } from '@/lib/validation'
 import { PasswordInput } from './PasswordInput'
 
-type Category = 'farmer' | 'officer'
-
 interface FormState {
-  category: Category
   firstName: string
   lastName: string
-  nationalId: string
   contact: string
   district: string
   sector: string
@@ -32,24 +22,14 @@ interface FormState {
 type Errors = Partial<Record<keyof FormState, string>>
 
 interface Props {
-  onAuthenticated: (
-    role: UserRole,
-    identity: { fullName: string; phone: string; district?: string; sector?: string },
-  ) => void
+  onAuthenticated: (session: AuthSession) => void
 }
 
-const CATEGORIES: { value: Category; icon: LucideIcon }[] = [
-  { value: 'farmer', icon: Sprout },
-  { value: 'officer', icon: BadgeCheck },
-]
-
 export function RegisterForm({ onAuthenticated }: Props) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [form, setForm] = useState<FormState>({
-    category: 'farmer',
     firstName: '',
     lastName: '',
-    nationalId: '',
     contact: '',
     district: '',
     sector: '',
@@ -57,7 +37,8 @@ export function RegisterForm({ onAuthenticated }: Props) {
     acceptTerms: false,
   })
   const [errors, setErrors] = useState<Errors>({})
-  const isOfficer = form.category === 'officer'
+  const [formError, setFormError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((f) => ({ ...f, [key]: value }))
@@ -69,7 +50,6 @@ export function RegisterForm({ onAuthenticated }: Props) {
     const e: Errors = {}
     if (!form.firstName.trim()) e.firstName = t('auth.errors.required')
     if (!form.lastName.trim()) e.lastName = t('auth.errors.required')
-    if (!isValidNationalId(form.nationalId)) e.nationalId = t('auth.errors.nationalId')
     if (!isValidPhoneOrEmail(form.contact)) e.contact = t('auth.errors.contact')
     if (!form.district) e.district = t('auth.errors.required')
     if (!form.sector.trim()) e.sector = t('auth.errors.required')
@@ -78,23 +58,33 @@ export function RegisterForm({ onAuthenticated }: Props) {
     return e
   }
 
-  const submit = (ev: FormEvent<HTMLFormElement>) => {
+  const submit = async (ev: FormEvent<HTMLFormElement>) => {
     ev.preventDefault()
     const e = validate()
     setErrors(e)
+    setFormError(null)
     const firstInvalid = Object.keys(e)[0]
     if (firstInvalid) {
       ev.currentTarget.querySelector<HTMLElement>(`[name="${firstInvalid}"]`)?.focus()
       return
     }
 
-    // TODO: replace with backend registration (POST /auth/register) once the API is ready.
-    onAuthenticated(form.category, {
-      fullName: `${form.firstName.trim()} ${form.lastName.trim()}`,
-      phone: normalizePhone(form.contact),
-      district: form.district,
-      sector: form.sector.trim(),
-    })
+    const contact = form.contact.trim()
+    setSubmitting(true)
+    try {
+      onAuthenticated(await registerFarmer({
+        fullName: `${form.firstName.trim()} ${form.lastName.trim()}`,
+        ...(contact.includes('@') ? { email: contact } : { phone: normalizePhone(contact) }),
+        password: form.password,
+        district: form.district,
+        sector: form.sector.trim(),
+        preferredLanguage: i18n.language.startsWith('en') ? 'en' : 'rw',
+      }))
+    } catch (error) {
+      setFormError(t(authErrorKey(error)))
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -104,45 +94,8 @@ export function RegisterForm({ onAuthenticated }: Props) {
         <p className="mt-1 text-forest-600">{t('auth.register.subtitle')}</p>
       </div>
 
-      <fieldset>
-        <legend className="mb-2 text-sm font-medium text-forest-800">{t('auth.register.category')}</legend>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {CATEGORIES.map(({ value, icon: Icon }) => {
-            const checked = form.category === value
-            return (
-              <label
-                key={value}
-                className={cn(
-                  'relative flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-brand-200',
-                  checked ? 'border-brand-500 bg-brand-50' : 'border-brand-200 bg-white hover:border-brand-300',
-                )}
-              >
-                <input
-                  type="radio"
-                  name="category"
-                  value={value}
-                  checked={checked}
-                  onChange={() => set('category', value)}
-                  className="sr-only"
-                />
-                <span
-                  className={cn(
-                    'grid size-10 shrink-0 place-items-center rounded-xl',
-                    checked ? 'bg-brand-600 text-white' : 'bg-brand-100 text-forest-700',
-                  )}
-                >
-                  <Icon className="size-5" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block font-semibold text-forest-900">{t(`auth.categories.${value}.title`)}</span>
-                  <span className="block text-xs text-forest-600">{t(`auth.categories.${value}.body`)}</span>
-                </span>
-                {checked && <Check className="absolute right-3 top-3 size-4 text-brand-600" />}
-              </label>
-            )
-          })}
-        </div>
-      </fieldset>
+      <p className="rounded-xl bg-brand-50 p-3 text-sm text-forest-700">{t('auth.register.farmerOnly')}</p>
+      {formError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{formError}</p>}
 
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label={t('auth.fields.firstName')} error={errors.firstName}>
@@ -177,24 +130,6 @@ export function RegisterForm({ onAuthenticated }: Props) {
         </Field>
       </div>
 
-      <Field label={t('auth.fields.nationalId')} error={errors.nationalId} hint={t('auth.hints.nationalId')}>
-        {({ id, describedBy, invalid }) => (
-          <TextInput
-            id={id}
-            name="nationalId"
-            aria-describedby={describedBy}
-            invalid={invalid}
-            icon={IdCard}
-            inputMode="numeric"
-            autoComplete="off"
-            placeholder="1 1990 8 0012345 0 12"
-            className="tabular-nums tracking-wide"
-            value={form.nationalId}
-            onChange={(e) => set('nationalId', formatNationalId(e.target.value))}
-          />
-        )}
-      </Field>
-
       <Field label={t('auth.fields.contact')} error={errors.contact}>
         {({ id, describedBy, invalid }) => (
           <TextInput
@@ -212,11 +147,11 @@ export function RegisterForm({ onAuthenticated }: Props) {
       </Field>
 
       <fieldset className="rounded-2xl bg-brand-50 p-4 ring-1 ring-brand-200">
-        <legend className="sr-only">{t(isOfficer ? 'auth.register.workArea' : 'auth.register.landLocation')}</legend>
+        <legend className="sr-only">{t('auth.register.landLocation')}</legend>
         <div className="mb-3 flex items-center justify-between gap-2">
           <span className="flex items-center gap-2 text-sm font-semibold text-forest-800">
             <MapPin className="size-4 text-brand-600" />
-            {t(isOfficer ? 'auth.register.workArea' : 'auth.register.landLocation')}
+            {t('auth.register.landLocation')}
           </span>
           <span className="rounded-full bg-brand-200 px-2.5 py-0.5 text-[11px] font-semibold text-forest-800">
             MINAGRI Geo
@@ -295,7 +230,7 @@ export function RegisterForm({ onAuthenticated }: Props) {
         {errors.acceptTerms && <p className="mt-1.5 pl-8 text-xs text-red-700">{errors.acceptTerms}</p>}
       </div>
 
-      <Button type="submit" className="h-12 w-full text-base">
+      <Button type="submit" disabled={submitting} className="h-12 w-full text-base">
         {t('auth.register.submit')}
         <ArrowRight className="size-5" />
       </Button>

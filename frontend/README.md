@@ -58,7 +58,7 @@ src/
 | `/login`, `/register` | public | Sign in / create account |
 | `/farmer` | farmer | Home: quick actions, crops, my reports, nearby alert |
 | `/farmer/report` | farmer | Report a problem (crop, photo, description); `?crop=maize` preselects |
-| `/farmer/assistant` | farmer | Assistant chat (voice input where the browser supports it) |
+| `/farmer/assistant` | farmer | Assistant chat; voice questions are sent when recording stops and Kinyarwanda answers are spoken automatically |
 | `/farmer/alerts` | farmer | Approved alerts |
 | `/officer` | officer | District overview: stats, map, review queue |
 | `/officer/reports`, `/officer/reports/:id` | officer | Reports by status, report review and decision |

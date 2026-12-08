@@ -62,6 +62,83 @@ def test_transcribe_returns_kinyarwanda_text(monkeypatch):
     }
 
 
+def test_voice_health_reports_missing_service_configuration(monkeypatch):
+    client = backend_client(monkeypatch)
+    monkeypatch.delenv("IHUTE_STT_URL", raising=False)
+    monkeypatch.delenv("IHUTE_TTS_URL", raising=False)
+
+    response = client.get("/api/voice/health")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "not_configured"
+
+
+def test_voice_health_reports_configured_services(monkeypatch):
+    client = backend_client(monkeypatch)
+    monkeypatch.setenv("IHUTE_STT_URL", "https://stt.example")
+    monkeypatch.setenv("IHUTE_TTS_URL", "https://tts.example")
+
+    response = client.get("/api/voice/health")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "configured"
+
+
+def test_assistant_voice_routes_require_a_user_token(monkeypatch):
+    client = backend_client(monkeypatch)
+
+    def reject_user():
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    client.app.dependency_overrides[voice_routes.get_current_user] = reject_user
+    transcribe_response = client.post(
+        "/api/voice/assistant/transcribe",
+        files={"audio": ("question.wav", wav_bytes(), "audio/wav")},
+    )
+    synthesize_response = client.post(
+        "/api/voice/assistant/synthesize",
+        json={"text": "Muraho muhinzi."},
+    )
+
+    assert transcribe_response.status_code == 401
+    assert synthesize_response.status_code == 401
+
+
+def test_authenticated_assistant_voice_routes_do_not_require_client_voice_key(monkeypatch):
+    client = backend_client(monkeypatch)
+    client.app.dependency_overrides[voice_routes.get_current_user] = lambda: object()
+    output_audio = wav_bytes()
+
+    async def fake_transcribe(_audio):
+        assert _audio.startswith(b"RIFF")
+        return "Ibishyimbo byanjye bifite ibibara."
+
+    async def fake_synthesize(_text, speed=1.0):
+        assert _text == "Muraho muhinzi."
+        assert speed == 1.0
+        return output_audio
+
+    monkeypatch.setattr(voice_routes, "transcribe_with_colab", fake_transcribe)
+    monkeypatch.setattr(voice_routes, "synthesize_with_colab", fake_synthesize)
+    transcribe_response = client.post(
+        "/api/voice/assistant/transcribe",
+        files={"audio": ("question.wav", wav_bytes(), "audio/wav")},
+    )
+    synthesize_response = client.post(
+        "/api/voice/assistant/synthesize",
+        json={"text": "Muraho muhinzi."},
+    )
+
+    assert transcribe_response.status_code == 200
+    assert transcribe_response.json() == {
+        "transcript": "Ibishyimbo byanjye bifite ibibara.",
+        "language": "rw",
+    }
+    assert synthesize_response.status_code == 200
+    assert synthesize_response.headers["content-type"] == "audio/wav"
+    assert synthesize_response.content == output_audio
+
+
 def test_voice_turn_uses_kinyarwanda_rag_and_returns_telephone_wav(monkeypatch):
     client = backend_client(monkeypatch)
     output_audio = wav_bytes()

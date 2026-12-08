@@ -2,10 +2,10 @@ import { RadioTower } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { LanguageSwitcher } from '@/components/LanguageSwitcher'
+import type { AuthSession } from '@/lib/auth'
 import { USSD_CODE } from '@/lib/rwanda'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth'
-import type { UserRole } from '@/types'
 import { AuthHero } from './AuthHero'
 import { RegisterForm } from './RegisterForm'
 import { SignInForm } from './SignInForm'
@@ -16,22 +16,16 @@ const YEAR = new Date().getFullYear()
 
 /** Public landing page: brand panel + sign in / register (routes /login and /register). */
 export function AuthPage({ mode }: { mode: Mode }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.user)
   const login = useAuthStore((s) => s.login)
 
   if (user) return <Navigate to={`/${user.role}`} replace />
 
-  const handleAuthenticated = (
-    role: UserRole,
-    identity: { fullName: string; phone: string; district?: string; sector?: string },
-  ) => {
-    login(
-      { id: 'demo', role, preferredLanguage: i18n.language === 'en' ? 'en' : 'rw', ...identity },
-      'demo-token',
-    )
-    navigate(`/${role}`)
+  const handleAuthenticated = (session: AuthSession) => {
+    login(session.user, session.token)
+    navigate(`/${session.user.role}`)
   }
 
   return (

@@ -5,7 +5,7 @@ export type UserRole = 'farmer' | 'officer' | 'admin'
 export interface User {
   id: string
   fullName: string
-  phone: string
+  phone?: string
   role: UserRole
   district?: string
   sector?: string

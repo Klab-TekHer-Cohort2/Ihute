@@ -7,6 +7,8 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from assistant_routes import ask_ihute
+from deps import get_current_user
+from models import User
 from voice_colab_api import MAX_AUDIO_BYTES, validate_freeswitch_wav, validate_phone_wav
 
 router = APIRouter(prefix="/api/voice", tags=["voice"])
@@ -141,10 +143,30 @@ async def transcribe(
     return {"transcript": await transcribe_with_colab(data), "language": "rw"}
 
 
+@router.post("/assistant/transcribe", response_model=TranscriptionOut)
+async def assistant_transcribe(
+    audio: UploadFile = File(...),
+    _: User = Depends(get_current_user),
+):
+    data = await _read_phone_recording(audio)
+    return {"transcript": await transcribe_with_colab(data), "language": "rw"}
+
+
 @router.post("/synthesize")
 async def synthesize(
     body: SynthesisRequest,
     _: None = Depends(authorize_voice_request),
+):
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(status_code=422, detail="Text to synthesize cannot be blank.")
+    return _audio_response(await synthesize_with_colab(text, body.speed))
+
+
+@router.post("/assistant/synthesize")
+async def assistant_synthesize(
+    body: SynthesisRequest,
+    _: User = Depends(get_current_user),
 ):
     text = body.text.strip()
     if not text:
