@@ -25,6 +25,7 @@ const router = createBrowserRouter([
     children: [
       { index: true, lazy: () => import('@/pages/farmer/FarmerHome').then((m) => ({ Component: m.FarmerHome })) },
       { path: 'report', lazy: () => import('@/pages/farmer/ReportPage').then((m) => ({ Component: m.ReportPage })) },
+      { path: 'reports/:id', lazy: () => import('@/pages/farmer/FarmerReportDetail').then((m) => ({ Component: m.FarmerReportDetail })) },
       { path: 'assistant', lazy: () => import('@/pages/farmer/AssistantPage').then((m) => ({ Component: m.AssistantPage })) },
       { path: 'alerts', lazy: () => import('@/pages/farmer/FarmerAlerts').then((m) => ({ Component: m.FarmerAlerts })) },
     ],

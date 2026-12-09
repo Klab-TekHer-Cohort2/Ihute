@@ -115,7 +115,12 @@ export function FarmerHome() {
           </div>
           <Card className="mt-4 divide-y divide-cream-200 p-0 sm:p-0">
             {myReports.map((r) => (
-              <div key={r.id} className="flex items-center gap-4 p-4 sm:px-6">
+              <Link
+                key={r.id}
+                to={`/farmer/reports/${r.id}`}
+                aria-label={`${t('farmer.home.openReport')} #${r.id}`}
+                className="flex items-center gap-4 p-4 transition hover:bg-brand-50 sm:px-6"
+              >
                 <CropIcon crop={r.crop} className="size-10" />
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold text-forest-900">{r.confirmedDisease ?? r.ai?.disease ?? t('review.noAi')}</p>
@@ -125,7 +130,7 @@ export function FarmerHome() {
                   {r.officerAdvice && <p className="mt-1 text-sm text-forest-800">{r.officerAdvice}</p>}
                 </div>
                 <ReportStatusBadge status={r.status} />
-              </div>
+              </Link>
             ))}
           </Card>
         </section>

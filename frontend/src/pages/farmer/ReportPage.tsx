@@ -1,12 +1,11 @@
-import { Camera, CheckCircle2, ImagePlus, Loader2, RotateCcw, ShieldCheck, Sparkles, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Camera, CheckCircle2, ImagePlus, Loader2, RotateCcw, ShieldCheck, Trash2 } from 'lucide-react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
-import { AssistantAnswerText } from '@/components/AssistantAnswer'
 import { CropIcon } from '@/components/CropIcon'
+import { ReportRagAdvice } from '@/components/ReportRagAdvice'
 import { Button } from '@/components/ui/Button'
 import { Card, PageHeader } from '@/components/ui/Card'
-import { askAssistant, assistantErrorKey, diagnoseAssistant, replyLanguage, type AssistantAnswer } from '@/lib/assistant'
 import { CROPS, DEMO_DISTRICT } from '@/lib/demo-data'
 import { resizeImage } from '@/lib/image'
 import { isHealthy, modelSupports, predictErrorKey, predictPhoto } from '@/lib/predict'
@@ -215,6 +214,16 @@ function ReportResult({ report, onAgain }: { report: FieldReport; onAgain: () =>
       </div>
 
       <Card>
+        {report.imageUrl && (
+          <div className="mb-5">
+            <h3 className="mb-2 font-semibold text-forest-900">{t('farmer.report.uploadedPhoto')}</h3>
+            <img
+              src={report.imageUrl}
+              alt={t('farmer.report.preview')}
+              className="max-h-80 w-full rounded-2xl object-contain"
+            />
+          </div>
+        )}
         {ai ? (
           <>
             <p className="text-sm font-medium text-forest-600">{t('farmer.report.aiThinks')}</p>
@@ -245,7 +254,7 @@ function ReportResult({ report, onAgain }: { report: FieldReport; onAgain: () =>
         </ul>
       </Card>
 
-      <IhuteAdvice key={i18n.language} report={report} />
+      <ReportRagAdvice key={i18n.language} report={report} />
 
       <div className="flex flex-col gap-3 sm:flex-row">
         <Button variant="secondary" onClick={onAgain} className="h-12 flex-1">
@@ -256,60 +265,5 @@ function ReportResult({ report, onAgain }: { report: FieldReport; onAgain: () =>
         </Link>
       </div>
     </div>
-  )
-}
-
-/**
- * IHUTE advice after the report (20-60 s): about the predicted disease, or, when the model
- * gave no diagnosis (or says healthy), about the farmer's own description. Hidden if neither.
- */
-function IhuteAdvice({ report }: { report: FieldReport }) {
-  const { t, i18n } = useTranslation()
-  const [data, setData] = useState<AssistantAnswer | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const lang = replyLanguage(i18n.language)
-
-  const ai = report.ai && !isHealthy(report.ai) ? report.ai : undefined
-  const diseaseLabel = ai ? (ai.label ?? ai.disease) : undefined
-  const confidence = ai?.confidence
-  const description = report.description
-  const crop = report.crop
-  const show = !!diseaseLabel || !!description
-
-  useEffect(() => {
-    if (!diseaseLabel && !description) return
-    let cancelled = false
-    const request = diseaseLabel
-      ? diagnoseAssistant({ disease_label: diseaseLabel, confidence, crop, reply_language: lang })
-      : askAssistant(`${crop}: ${description}`, lang)
-    request
-      .then((d) => !cancelled && setData(d))
-      .catch((err) => !cancelled && setError(assistantErrorKey(err)))
-    return () => {
-      cancelled = true
-    }
-  }, [report.id, diseaseLabel, confidence, description, crop, lang])
-
-  if (!show) return null
-
-  return (
-    <Card>
-      <h3 className="flex items-center gap-2 font-semibold text-forest-900">
-        <Sparkles className="size-4 text-harvest-500" />
-        {t('farmer.assistant.adviceTitle')}
-      </h3>
-      <div className="mt-3 text-[15px] leading-relaxed text-forest-900" aria-live="polite">
-        {data ? (
-          <AssistantAnswerText data={data} />
-        ) : error ? (
-          <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{t(error)}</p>
-        ) : (
-          <p className="flex items-center gap-2 text-sm text-forest-700">
-            <Loader2 className="size-4 animate-spin" />
-            {t('farmer.assistant.thinking')}
-          </p>
-        )}
-      </div>
-    </Card>
   )
 }
