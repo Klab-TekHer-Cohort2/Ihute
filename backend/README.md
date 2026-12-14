@@ -187,6 +187,12 @@ The token is returned from `/api/auth/register` and `/api/auth/login`.
 
 > Self-registration always creates a `farmer`. Officers and admins must be created by an admin via `POST /api/admin/users`.
 
+### Creating the first admin and officer accounts
+
+If no admin account exists yet, run `python create_first_admin.py` from the `backend` directory and follow the prompts. This requires the configured database and creates an active admin account.
+
+After signing in as that admin, open the app's **Users** page at `/admin/users` and use **Create officer**. Enter the officer's name, phone or email, a temporary password, and their district and optional sector. Share the login details with the officer securely; they can then sign in with that phone/email and password. Their officer pages load reports and alerts from the backend, scoped to their assigned district/sector.
+
 ---
 
 ## Project Structure

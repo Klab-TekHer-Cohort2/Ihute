@@ -82,6 +82,7 @@ export interface FieldReport {
   crop: CropKey
   sector: string
   district: string
+  location?: GeoPoint
   submittedAt: string
   imageUrl?: string
   description?: string
@@ -94,11 +95,12 @@ export interface FieldReport {
   reviewedAt?: string
 }
 
-export type AlertStatus = 'draft' | 'sent'
+export type AlertStatus = 'draft' | 'sent' | 'dismissed'
 
 /** Community alert drafted and approved by an officer (design 13). */
 export interface Alert {
   id: string
+  clusterId?: string
   crop: CropKey
   title: string
   message: string
@@ -111,6 +113,7 @@ export interface Alert {
   status: AlertStatus
   createdAt: string
   sentAt?: string
+  draftedBy?: string
 }
 
 export interface DirectoryUser {
@@ -118,6 +121,7 @@ export interface DirectoryUser {
   fullName: string
   role: UserRole
   phone: string
+  email?: string
   district: string
   sector: string
   active: boolean

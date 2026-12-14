@@ -1,5 +1,5 @@
 import { Check, FileQuestion, MapPin, Save, Send, ShieldCheck, Volume2 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { CropIcon } from '@/components/CropIcon'
@@ -7,10 +7,14 @@ import { AlertStatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/Button'
 import { Card, EmptyState, PageHeader } from '@/components/ui/Card'
 import { Select } from '@/components/ui/Field'
+import { alertErrorKey, approveAlert, createAlert, dismissAlert, listAlertClusters, listOfficerAlerts, updateAlert } from '@/lib/alerts'
 import { CROPS, DEMO_DISTRICT, SECTORS, estimateReach } from '@/lib/demo-data'
+import { listOfficerReports } from '@/lib/reports'
 import { cn } from '@/lib/utils'
+import { useAuthStore } from '@/stores/auth'
 import { useDemoStore } from '@/stores/demo'
-import type { Alert, AlertLevel, CropKey } from '@/types'
+import type { AlertCluster, AlertDraftInput } from '@/lib/alerts'
+import type { Alert, AlertLevel, CropKey, FieldReport } from '@/types'
 
 const RADII = [1, 3, 5, 10]
 const SMS_LEN = 160
@@ -18,7 +22,275 @@ const MAX_LEN = SMS_LEN * 2
 
 export function AlertComposer() {
   const { id } = useParams()
-  return <ComposerInner key={id ?? 'new'} id={id} />
+  const token = useAuthStore((s) => s.token)
+  const [params] = useSearchParams()
+  const key = `${id ?? 'new'}:${params.toString()}`
+  return token === 'demo-token'
+    ? <ComposerInner key={key} id={id} />
+    : <ApiComposer key={key} id={id} />
+}
+
+function ApiComposer({ id }: { id?: string }) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const user = useAuthStore((s) => s.user)
+  const [alerts, setAlerts] = useState<Alert[] | null>(null)
+  const [clusters, setClusters] = useState<AlertCluster[]>([])
+  const [loadError, setLoadError] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [checks, setChecks] = useState([false, false])
+  const [tried, setTried] = useState(false)
+  const [selectedClusterId, setSelectedClusterId] = useState('')
+  const [crop, setCrop] = useState<CropKey>('maize')
+  const [sector, setSector] = useState('')
+  const [level, setLevel] = useState<AlertLevel>(2)
+  const [title, setTitle] = useState('')
+  const [message, setMessage] = useState(t('alertForm.defaultMessage'))
+  const clusterId = params.get('cluster') ?? ''
+  const reportId = params.get('report')
+
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([
+      listOfficerAlerts(),
+      listAlertClusters(),
+      reportId ? listOfficerReports() : Promise.resolve([] as FieldReport[]),
+    ])
+      .then(([items, clusterItems, reportItems]) => {
+        if (cancelled) return
+        const existingAlert = items.find((item) => item.id === id)
+        const sourceCluster = clusterItems.find((item) => item.id === (existingAlert?.clusterId ?? clusterId))
+        const sourceReport = reportItems.find((item) => item.id === reportId)
+        setAlerts(items)
+        setClusters(clusterItems)
+        setSelectedClusterId(existingAlert?.clusterId ?? clusterId)
+        if (existingAlert) {
+          setCrop(existingAlert.crop)
+          setSector(existingAlert.sector)
+          setLevel(existingAlert.level)
+          setTitle(existingAlert.title)
+          setMessage(existingAlert.message)
+        } else {
+          setCrop(sourceCluster?.crop ?? sourceReport?.crop ?? 'maize')
+          setSector(sourceCluster?.sector ?? sourceReport?.sector ?? user?.sector ?? '')
+          setLevel(sourceCluster?.level ?? 2)
+          setTitle(sourceCluster?.disease ?? sourceReport?.confirmedDisease ?? sourceReport?.ai?.disease ?? '')
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [clusterId, id, reportId, user?.district, user?.sector])
+
+  const existing = alerts?.find((item) => item.id === id)
+  const cluster = clusters.find((item) => item.id === selectedClusterId)
+
+  const initialLoading = alerts === null && !loadError
+  if (initialLoading) {
+    return <p role="status" className="text-sm text-forest-700">{t('alertForm.loading')}</p>
+  }
+  if (loadError || (id && !existing)) {
+    return (
+      <EmptyState
+        icon={FileQuestion}
+        title={loadError ? t('alertForm.loadError') : t('alertForm.notFound')}
+        action={<Link to="/officer/alerts" className="font-semibold text-brand-700 underline">{t('alertForm.back')}</Link>}
+      />
+    )
+  }
+
+  const readOnly = existing?.status !== undefined && existing.status !== 'draft'
+  const sectorOptions = [...new Set([user?.sector, ...clusters.map((item) => item.sector)].filter((value): value is string => Boolean(value)))]
+  const errors = {
+    title: title.trim().length < 3,
+    message: message.trim().length < 10,
+    area: !cluster && (!user?.district || !sector.trim()),
+  }
+  const valid = !errors.title && !errors.message && !errors.area
+  const canApprove = valid && checks.every(Boolean) && !busy
+  const input: AlertDraftInput = {
+    clusterId: cluster?.id,
+    crop,
+    title: title.trim(),
+    message: message.trim(),
+    district: cluster?.district ?? user?.district,
+    sector: cluster?.sector ?? sector,
+    radiusKm: 5,
+    level,
+  }
+
+  const saveDraft = async () => {
+    setTried(true)
+    setError(null)
+    if (!valid) return
+    setBusy(true)
+    try {
+      if (id) await updateAlert(id, input)
+      else await createAlert(input)
+      navigate('/officer/alerts', { state: { flash: 'draft' } })
+    } catch (err) {
+      setError(alertErrorKey(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const approve = async () => {
+    setTried(true)
+    setError(null)
+    if (!canApprove) return
+    setBusy(true)
+    try {
+      const saved = id ? await updateAlert(id, input) : await createAlert(input)
+      await approveAlert(saved.id)
+      navigate('/officer/alerts', { state: { flash: 'sent' } })
+    } catch (err) {
+      setError(alertErrorKey(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const dismiss = async () => {
+    if (!id) return
+    setBusy(true)
+    setError(null)
+    try {
+      await dismissAlert(id)
+      navigate('/officer/alerts')
+    } catch (err) {
+      setError(alertErrorKey(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div>
+      <PageHeader
+        back={{ to: '/officer/alerts', label: t('alertForm.back') }}
+        title={t('alertForm.title')}
+        aside={<AlertStatusBadge status={existing?.status ?? 'draft'} />}
+      />
+      {cluster && (
+        <p className="mb-4 rounded-xl bg-harvest-100 p-3 text-sm text-forest-900">
+          {t('officer.alerts.clusterCount', { count: cluster.reportCount })} · {cluster.disease} · {cluster.sector}
+        </p>
+      )}
+      <div className="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
+        <Card className="space-y-5">
+          <fieldset disabled={readOnly || busy} className="space-y-4">
+            <label className="block text-sm text-forest-700">
+              {t('alertForm.cluster')}
+              <Select value={selectedClusterId} onChange={(event) => {
+                setSelectedClusterId(event.target.value)
+                const selected = clusters.find((item) => item.id === event.target.value)
+                if (!selected) return
+                setCrop(selected.crop)
+                setSector(selected.sector)
+                setLevel(selected.level)
+                setTitle(`${selected.disease} · ${t(`crops.${selected.crop}`)}`)
+              }} className="mt-1.5 h-12 bg-cream-50">
+                <option value="">{t('alertForm.noCluster')}</option>
+                {clusters.map((item) => (
+                  <option key={item.id} value={item.id}>{item.disease} · {item.sector} ({item.reportCount})</option>
+                ))}
+              </Select>
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-sm text-forest-700">
+                {t('alertForm.crop')}
+                <Select disabled={Boolean(cluster)} value={crop} onChange={(event) => setCrop(event.target.value as CropKey)} className="mt-1.5 h-12 bg-cream-50">
+                  {CROPS.map((item) => <option key={item} value={item}>{t(`crops.${item}`)}</option>)}
+                </Select>
+              </label>
+              <label className="block text-sm text-forest-700">
+                {t('alertForm.sector')}
+                {sectorOptions.length > 0 ? (
+                  <Select disabled={Boolean(cluster)} value={sector} onChange={(event) => setSector(event.target.value)} className="mt-1.5 h-12 bg-cream-50">
+                    {!sectorOptions.includes(sector) && sector && <option value={sector}>{sector}</option>}
+                    {sectorOptions.map((item) => <option key={item} value={item}>{item}</option>)}
+                  </Select>
+                ) : (
+                  <input value={sector} onChange={(event) => setSector(event.target.value)} className="mt-1.5 h-12 w-full rounded-xl border border-brand-200 bg-cream-50 px-3" />
+                )}
+                {tried && errors.area && <p className="mt-1 text-xs text-red-700">{t('alertForm.areaError')}</p>}
+              </label>
+            </div>
+            <div>
+              <label htmlFor="alert-title" className="block text-sm text-forest-700">{t('alertForm.titleLabel')}</label>
+              <input id="alert-title" value={title} onChange={(event) => setTitle(event.target.value)} className="mt-1.5 h-12 w-full rounded-xl border border-brand-200 bg-cream-50 px-3" />
+              {tried && errors.title && <p className="mt-1 text-xs text-red-700">{t('alertForm.titleError')}</p>}
+            </div>
+            <div>
+              <label htmlFor="alert-message" className="block text-sm text-forest-700">{t('alertForm.messageLabel')}</label>
+              <textarea id="alert-message" rows={5} value={message} onChange={(event) => setMessage(event.target.value)} className="mt-1.5 w-full rounded-xl border border-brand-200 bg-cream-50 p-3" />
+              {tried && errors.message && <p className="mt-1 text-xs text-red-700">{t('alertForm.messageError')}</p>}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <p className="mb-1.5 text-sm text-forest-700">{t('alertForm.level')}</p>
+                <div className="flex gap-2">
+                  {([1, 2, 3] as AlertLevel[]).map((item) => (
+                    <button key={item} type="button" disabled={Boolean(cluster)} onClick={() => setLevel(item)} aria-pressed={level === item} className={cn('rounded-lg px-4 py-2 font-semibold', level === item ? 'bg-forest-900 text-white' : 'bg-cream-100 text-forest-700')}>{item}</button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </fieldset>
+          {error && <p role="alert" className="text-sm text-red-700">{t(error)}</p>}
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Button disabled={busy || readOnly} variant="secondary" onClick={() => void saveDraft()} className="h-12 flex-1">
+              <Save className="size-4" />{t('alertForm.saveDraft')}
+            </Button>
+            {id && existing?.status === 'draft' && (
+              <Button disabled={busy} variant="ghost" onClick={() => void dismiss()} className="h-12 flex-1">{t('alertForm.dismiss')}</Button>
+            )}
+          </div>
+        </Card>
+        <div className="space-y-5">
+          <div className="rounded-3xl bg-brand-100 p-5">
+            <h2 className="text-xl font-semibold text-forest-900">{t('alertForm.preview')}</h2>
+            <div className="mt-4 rounded-2xl bg-harvest-100 p-5">
+              <div className="flex items-start justify-between gap-3">
+                <span className="rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-harvest-700">{t(readOnly ? 'alertStatus.sent' : 'alertForm.awaiting')}</span>
+                <CropIcon crop={crop} className="size-12" />
+              </div>
+              <p className="mt-3 break-words text-2xl font-bold text-harvest-700">{title || '—'}</p>
+              <p className="mt-1 text-sm text-harvest-700">{input.district} · {sector}</p>
+              <p className="mt-4 whitespace-pre-line break-words text-[17px] leading-relaxed text-forest-900">{message}</p>
+            </div>
+          </div>
+          {!readOnly && (
+            <Card>
+              <h2 className="text-xl font-semibold text-forest-900">{t('alertForm.confirmFirst')}</h2>
+              <div className="mt-4 space-y-3">
+                {[0, 1].map((index) => (
+                  <label key={index} className="flex cursor-pointer items-center gap-3 text-sm text-forest-900">
+                    <input type="checkbox" checked={checks[index]} onChange={(event) => setChecks((current) => current.map((value, position) => position === index ? event.target.checked : value))} className="size-5 accent-brand-600" />
+                    {t(`alertForm.check${index + 1}`)}
+                  </label>
+                ))}
+              </div>
+              <Button disabled={!canApprove} onClick={() => void approve()} className="mt-6 h-14 w-full">
+                <Send className="size-5" />{t('alertForm.send')}
+              </Button>
+              {!canApprove && <p className="mt-2 text-xs text-forest-600">{t('alertForm.completeForm')}</p>}
+            </Card>
+          )}
+        </div>
+      </div>
+      <div className="mt-5 flex items-start gap-4 rounded-3xl bg-brand-100 p-5">
+        <ShieldCheck className="size-6 shrink-0 text-forest-700" />
+        <p className="text-sm text-forest-700">{t('alertForm.footerBody')}</p>
+      </div>
+    </div>
+  )
 }
 
 function ComposerInner({ id }: { id?: string }) {

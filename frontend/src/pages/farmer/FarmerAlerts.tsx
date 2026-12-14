@@ -4,14 +4,42 @@ import { CropIcon } from '@/components/CropIcon'
 import { AlertLevelBadge } from '@/components/StatusBadge'
 import { EmptyState, PageHeader } from '@/components/ui/Card'
 import { timeAgo } from '@/lib/format'
+import { listFarmerAlerts } from '@/lib/alerts'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth'
 import { useDemoStore } from '@/stores/demo'
+import { useEffect, useState } from 'react'
+import type { Alert } from '@/types'
 
 export function FarmerAlerts() {
   const { t } = useTranslation()
   const user = useAuthStore((s) => s.user)
-  const alerts = useDemoStore((s) => s.alerts)
+  const token = useAuthStore((s) => s.token)
+  const demoAlerts = useDemoStore((s) => s.alerts)
+  const demoMode = token === 'demo-token'
+  const [apiAlerts, setApiAlerts] = useState<Alert[]>([])
+  const [loading, setLoading] = useState(!demoMode)
+  const [loadError, setLoadError] = useState(false)
+
+  useEffect(() => {
+    if (demoMode || !token) return
+    let cancelled = false
+    listFarmerAlerts()
+      .then((items) => {
+        if (!cancelled) setApiAlerts(items)
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError(true)
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [demoMode, token])
+
+  const alerts = demoMode ? demoAlerts : apiAlerts
   const sent = alerts
     .filter((a) => a.status === 'sent')
     .sort((a, b) => (b.sentAt ?? '').localeCompare(a.sentAt ?? ''))
@@ -20,7 +48,11 @@ export function FarmerAlerts() {
     <div className="mx-auto max-w-3xl">
       <PageHeader title={t('farmer.alerts.title')} subtitle={t('farmer.alerts.subtitle')} />
 
-      {sent.length === 0 ? (
+      {loadError ? (
+        <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{t('farmer.alerts.loadError')}</p>
+      ) : loading ? (
+        <p role="status" className="text-sm text-forest-700">{t('common.loading')}</p>
+      ) : sent.length === 0 ? (
         <EmptyState icon={BellOff} title={t('farmer.alerts.empty')} />
       ) : (
         <ul className="space-y-4">
@@ -38,7 +70,9 @@ export function FarmerAlerts() {
                     <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-forest-600">
                       <span className="inline-flex items-center gap-1">
                         <MapPin className="size-3.5" />
-                        {a.sector} · {t('farmer.alerts.radius', { km: a.radiusKm })}
+                        {demoMode
+                          ? `${a.sector} · ${t('farmer.alerts.radius', { km: a.radiusKm })}`
+                          : `${a.district} · ${a.sector}`}
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <Users className="size-3.5" />

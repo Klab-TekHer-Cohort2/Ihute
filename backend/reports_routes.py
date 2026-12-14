@@ -1,3 +1,4 @@
+import logging
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
@@ -13,6 +14,7 @@ from schemas import LatLng, ReportOut
 from storage import save_image, save_voice
 
 router = APIRouter(prefix="/api/reports", tags=["reports"])
+logger = logging.getLogger("ihute.reports")
 
 CROPS = {"maize", "beans", "cassava", "potato"}
 STATUSES = {"pending", "needs_photo", "verified", "rejected"}
@@ -24,12 +26,19 @@ def report_query():
         Report,
         type_coerce(func.ST_Y(Report.location), Float).label("lat"),
         type_coerce(func.ST_X(Report.location), Float).label("lng"),
-    )
+        User.full_name.label("farmer_name"),
+    ).join(User, Report.farmer_id == User.id)
 
 
-def to_out(r: Report, lat: float | None = None, lng: float | None = None) -> ReportOut:
+def to_out(
+    r: Report,
+    lat: float | None = None,
+    lng: float | None = None,
+    farmer_name: str | None = None,
+) -> ReportOut:
     return ReportOut(
         id=r.id,
+        farmer_name=farmer_name or "",
         crop=r.crop,
         description=r.description,
         image_url=f"/api/uploads/{r.image_path}" if r.image_path else None,
@@ -127,8 +136,9 @@ async def create_report(
         db.refresh(report)
     except Exception:
         db.rollback()  # the report stays saved and still reaches the officer
+        logger.exception("Could not analyze report %s", report.id)
 
-    return to_out(report, lat, lng)
+    return to_out(report, lat, lng, user.full_name)
 
 
 @router.get("/mine", response_model=list[ReportOut])
@@ -136,7 +146,7 @@ def my_reports(user: User = Depends(require_role("farmer")), db: Session = Depen
     rows = db.execute(
         report_query().where(Report.farmer_id == user.id).order_by(Report.submitted_at.desc())
     ).all()
-    return [to_out(r, lat, lng) for r, lat, lng in rows]
+    return [to_out(r, lat, lng, farmer_name) for r, lat, lng, farmer_name in rows]
 
 
 @router.get("", response_model=list[ReportOut])
@@ -155,7 +165,7 @@ def list_reports(
     if crop:
         query = query.where(Report.crop == crop.strip().lower())
     rows = db.execute(query.order_by(Report.submitted_at.desc()).limit(200)).all()
-    return [to_out(r, lat, lng) for r, lat, lng in rows]
+    return [to_out(r, lat, lng, farmer_name) for r, lat, lng, farmer_name in rows]
 
 
 @router.get("/{report_id}", response_model=ReportOut)
@@ -168,5 +178,5 @@ def get_report(
     # 404 (not 403) when you may not see it, so nobody can probe which reports exist
     if row is None or not can_view(user, row[0]):
         raise HTTPException(status_code=404, detail="Report not found")
-    r, lat, lng = row
-    return to_out(r, lat, lng)
+    r, lat, lng, farmer_name = row
+    return to_out(r, lat, lng, farmer_name)

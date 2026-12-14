@@ -16,7 +16,8 @@ export function ReportStatusBadge({ status }: { status: ReportStatus }) {
 
 export function AlertStatusBadge({ status }: { status: AlertStatus }) {
   const { t } = useTranslation()
-  return <Pill tone={status === 'sent' ? 'green' : 'yellow'}>{t(`alertStatus.${status}`)}</Pill>
+  const tone: PillTone = status === 'sent' ? 'green' : status === 'dismissed' ? 'gray' : 'yellow'
+  return <Pill tone={tone}>{t(`alertStatus.${status}`)}</Pill>
 }
 
 const LEVEL_COLOR: Record<AlertLevel, string> = {

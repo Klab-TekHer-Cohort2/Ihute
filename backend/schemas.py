@@ -36,6 +36,11 @@ class UserOut(CamelModel):
     preferred_language: str
 
 
+class AdminUserOut(UserOut):
+    active: bool
+    created_at: datetime
+
+
 class AuthResponse(CamelModel):
     user: UserOut
     token: str
@@ -48,6 +53,7 @@ class LatLng(CamelModel):
 
 class ReportOut(CamelModel):
     id: uuid.UUID
+    farmer_name: str
     crop: str
     description: str | None = None
     image_url: str | None = None

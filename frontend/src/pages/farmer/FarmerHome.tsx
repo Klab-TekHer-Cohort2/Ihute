@@ -1,5 +1,5 @@
 import { Bell, Camera, ChevronRight, Mic, ShieldCheck, Volume2, X, type LucideIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { CropIcon } from '@/components/CropIcon'
@@ -7,9 +7,12 @@ import { ReportStatusBadge } from '@/components/StatusBadge'
 import { Card } from '@/components/ui/Card'
 import { CROPS } from '@/lib/demo-data'
 import { firstName, timeAgo } from '@/lib/format'
+import { listFarmerAlerts } from '@/lib/alerts'
+import { listMyReports } from '@/lib/reports'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth'
 import { useDemoStore } from '@/stores/demo'
+import type { Alert, FieldReport } from '@/types'
 
 const ACTIONS: { key: string; to: string; icon: LucideIcon; tone: string }[] = [
   { key: 'photo', to: '/farmer/report', icon: Camera, tone: 'col-span-2 bg-brand-600 text-white hover:bg-brand-700 lg:col-span-1' },
@@ -20,13 +23,51 @@ const ACTIONS: { key: string; to: string; icon: LucideIcon; tone: string }[] = [
 export function FarmerHome() {
   const { t } = useTranslation()
   const user = useAuthStore((s) => s.user)
-  const reports = useDemoStore((s) => s.reports)
-  const alerts = useDemoStore((s) => s.alerts)
+  const token = useAuthStore((s) => s.token)
+  const demoReports = useDemoStore((s) => s.reports)
+  const demoAlerts = useDemoStore((s) => s.alerts)
   const [showHow, setShowHow] = useState(false)
+  const [apiReports, setApiReports] = useState<FieldReport[]>([])
+  const [apiAlerts, setApiAlerts] = useState<Alert[]>([])
+  const [reportsError, setReportsError] = useState(false)
+  const [alertsError, setAlertsError] = useState(false)
+  const demoMode = token === 'demo-token'
+
+  useEffect(() => {
+    if (!token || demoMode) return
+    let cancelled = false
+    listMyReports()
+      .then((items) => {
+        if (!cancelled) setApiReports(items)
+      })
+      .catch(() => {
+        if (!cancelled) setReportsError(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [demoMode, token])
+
+  useEffect(() => {
+    if (!token || demoMode) return
+    let cancelled = false
+    listFarmerAlerts()
+      .then((items) => {
+        if (!cancelled) setApiAlerts(items)
+      })
+      .catch(() => {
+        if (!cancelled) setAlertsError(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [demoMode, token])
 
   const name = user ? firstName(user.fullName) : ''
-  const myReports = reports.filter((r) => firstName(r.farmerName) === name).slice(0, 3)
-  const sent = alerts.filter((a) => a.status === 'sent')
+  const myReports = (demoMode
+    ? demoReports.filter((r) => firstName(r.farmerName) === name)
+    : apiReports).slice(0, 3)
+  const sent = (demoMode ? demoAlerts : apiAlerts).filter((a) => a.status === 'sent')
   const nearby = sent.find((a) => a.sector === user?.sector) ?? sent[0]
 
   return (
@@ -65,6 +106,17 @@ export function FarmerHome() {
           </ol>
         )}
       </section>
+
+      {reportsError && (
+        <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">
+          {t('farmer.home.reportsLoadError')}
+        </p>
+      )}
+      {alertsError && (
+        <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">
+          {t('farmer.alerts.loadError')}
+        </p>
+      )}
 
       {/* Quick actions */}
       <section>
@@ -145,14 +197,16 @@ export function FarmerHome() {
               {nearby.title} · {nearby.sector}
             </p>
             <p className="text-sm text-harvest-700/90">
-              {t('farmer.home.alertMeta', { km: nearby.radiusKm })} · {t('common.demoShort')}
+              {demoMode
+                ? `${t('farmer.home.alertMetaDemo', { km: nearby.radiusKm })} · ${t('common.demoShort')}`
+                : t('farmer.home.alertMeta', { sector: nearby.sector, district: nearby.district })}
             </p>
           </div>
           <Link
             to="/farmer/alerts"
             className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-white px-6 font-semibold text-forest-900 transition hover:bg-cream-50"
           >
-            <Volume2 className="size-5" />
+            <Bell className="size-5" />
             {t('farmer.home.openAlert')}
             <ChevronRight className="size-4" />
           </Link>
