@@ -143,8 +143,9 @@ commit `.env`, Colab secrets, call recordings, or generated speech.
 ## FreeSWITCH and MicroSIP call loop
 
 The local call handler is in `freeswitch/ihute_voice_loop.lua`. For every turn it
-plays a short cue, records up to 30 seconds, invokes
-`backend/freeswitch_voice_bridge.py`, plays the returned audio, deletes the
+plays a short cue, records up to 10 seconds, invokes
+`backend/freeswitch_voice_bridge.py`, plays a brief progress tone every five seconds
+while the answer is being generated, plays the returned audio, deletes the
 temporary files, and waits for the next turn. It loops until the caller hangs up.
 There is no conversation memory: each recording is a separate question. If STT
 does not recognize Kinyarwanda speech, the bridge asks TTS to say
@@ -168,11 +169,16 @@ does not recognize Kinyarwanda speech, the bridge asks TTS to say
 ### Attach the loop to the existing test extension
 
 Your current test extension is in
-`C:\Program Files\FreeSWITCH\conf\dialplan\default\ihute.xml`. Back it up first.
-Keep its `answer` and greeting actions, and replace the one-time tone/record/hangup
-actions with:
+`C:\Program Files\FreeSWITCH\conf\dialplan\default\ihute.xml` (a ready-to-copy template
+is in `freeswitch/ihute.xml`). Back it up first.
+To hear ringing before the call is answered, place `ring_ready` and `sleep` before
+`answer`, keep the greeting action, and use `ihute_voice_loop.lua`:
 
 ```xml
+<action application="ring_ready"/>
+<action application="sleep" data="4000"/>
+<action application="answer"/>
+<action application="playback" data="${sounds_dir}/ihute_greeting.wav"/>
 <action application="lua" data="C:/Users/uwiwe/Ihute/freeswitch/ihute_voice_loop.lua"/>
 <action application="hangup"/>
 ```

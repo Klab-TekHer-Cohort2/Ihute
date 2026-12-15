@@ -10,6 +10,7 @@ from assistant_routes import ask_ihute
 from deps import get_current_user
 from models import User
 from voice_colab_api import MAX_AUDIO_BYTES, validate_freeswitch_wav, validate_phone_wav
+from voice_intent import classify_conversational_turn
 
 router = APIRouter(prefix="/api/voice", tags=["voice"])
 
@@ -22,6 +23,10 @@ class TranscriptionOut(BaseModel):
 class SynthesisRequest(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
     speed: float = Field(default=1.0, gt=0, le=2.0)
+
+
+class AnswerRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)
 
 
 def _voice_api_key() -> str:
@@ -110,15 +115,18 @@ async def _read_phone_recording(audio: UploadFile) -> bytes:
     return data
 
 
-def _audio_response(data: bytes) -> Response:
+def _audio_response(data: bytes, end_call: bool = False) -> Response:
+    headers = {
+        "X-Audio-Sample-Rate": "8000",
+        "X-Audio-Channels": "1",
+        "X-Audio-Format": "pcm_s16le",
+    }
+    if end_call:
+        headers["X-IHUTE-End-Call"] = "true"
     return Response(
         content=data,
         media_type="audio/wav",
-        headers={
-            "X-Audio-Sample-Rate": "8000",
-            "X-Audio-Channels": "1",
-            "X-Audio-Format": "pcm_s16le",
-        },
+        headers=headers,
     )
 
 
@@ -174,6 +182,28 @@ async def assistant_synthesize(
     return _audio_response(await synthesize_with_colab(text, body.speed))
 
 
+@router.post("/answer")
+async def voice_answer(
+    body: AnswerRequest,
+    _: None = Depends(authorize_voice_request),
+):
+    question = body.question.strip()
+    if not question:
+        raise HTTPException(status_code=422, detail="Question cannot be blank.")
+    conversational = classify_conversational_turn(question)
+    if conversational is not None:
+        _, reply_text, end_call, _ = conversational
+        response_audio = await synthesize_with_colab(reply_text)
+        return _audio_response(response_audio, end_call=end_call)
+
+    rag_result = await ask_ihute(question=question, reply_language="rw")
+    answer = rag_result.get("answer") if isinstance(rag_result, dict) else None
+    if not isinstance(answer, str) or not answer.strip():
+        raise HTTPException(status_code=502, detail="The agricultural assistant returned no answer.")
+    response_audio = await synthesize_with_colab(answer.strip())
+    return _audio_response(response_audio)
+
+
 @router.post("/turn")
 async def voice_turn(
     audio: UploadFile = File(...),
@@ -181,6 +211,12 @@ async def voice_turn(
 ):
     recording = await _read_phone_recording(audio)
     transcript = await transcribe_with_colab(recording)
+    conversational = classify_conversational_turn(transcript)
+    if conversational is not None:
+        _, reply_text, end_call, _ = conversational
+        response_audio = await synthesize_with_colab(reply_text)
+        return _audio_response(response_audio, end_call=end_call)
+
     rag_result = await ask_ihute(question=transcript, reply_language="rw")
     answer = rag_result.get("answer") if isinstance(rag_result, dict) else None
     if not isinstance(answer, str) or not answer.strip():

@@ -1,0 +1,12 @@
+<include>
+  <extension name="IHUTE_1234">
+    <condition field="destination_number" expression="^1234$">
+      <action application="ring_ready"/>
+      <action application="sleep" data="4000"/>
+      <action application="answer"/>
+      <action application="playback" data="${sounds_dir}/ihute_greeting.wav"/>
+      <action application="lua" data="C:/Users/uwiwe/Ihute/freeswitch/ihute_voice_loop.lua"/>
+      <action application="hangup"/>
+    </condition>
+  </extension>
+</include>
