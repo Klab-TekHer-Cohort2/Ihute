@@ -163,6 +163,34 @@ trusted integrations such as the FreeSWITCH bridge. Configure `IHUTE_STT_URL`,
 audio formats, the local FreeSWITCH bridge, and the call-loop setup. The FreeSWITCH
 dialplan must still be updated locally before MicroSIP calls can reach the loop.
 
+### Africa's Talking Sandbox — `/api/channels/africastalking`
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/ussd?token=...` | USSD language, crop and topic menu; returns `CON` or `END` text |
+| POST | `/sms/inbound?token=...` | Receives a farmer's SMS and sends an advice reply |
+
+Set `AFRICASTALKING_USERNAME=sandbox`, `AFRICASTALKING_API_KEY`, and a private
+`AFRICASTALKING_CALLBACK_TOKEN` in `.env`. Add the callback token as the `token`
+query parameter in both simulator callback URLs. `AFRICASTALKING_SENDER_ID` is
+optional in the sandbox. Configure the simulator to call the public HTTPS tunnel
+that forwards to this backend:
+
+```text
+https://<backend-tunnel>/api/channels/africastalking/ussd?token=<callback-token>
+https://<backend-tunnel>/api/channels/africastalking/sms/inbound?token=<callback-token>
+```
+
+The USSD flow offers Kinyarwanda or English, then crop and topic choices. SMS
+accepts a free-text question; prefix a message with `EN:` for an English reply.
+USSD option 5 and SMS text `START`/`STOP` manage SMS alert subscriptions for a
+farmer account that uses the same phone number. Set `IHUTE_SMS_ENABLED=true`
+only after the sandbox credentials are configured; it defaults to `false`.
+Apply `migrations/001_add_sms_alert_subscription.sql` once to existing databases
+before subscribing or receiving approved-alert SMS.
+Keep the backend and its public tunnel running while testing. Do not commit or
+share the API key or callback token.
+
 ---
 
 ## Authentication

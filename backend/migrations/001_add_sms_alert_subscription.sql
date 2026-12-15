@@ -1,0 +1,2 @@
+ALTER TABLE users
+ADD COLUMN sms_alerts_enabled BOOLEAN NOT NULL DEFAULT FALSE;

@@ -1,7 +1,8 @@
 import uuid
+import logging
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -10,8 +11,18 @@ from database import get_db
 from deps import get_current_user, require_role
 from models import Alert, Cluster, User
 from schemas import AlertOut, CamelModel
+from africastalking_routes import send_sms
 
 router = APIRouter(prefix="/api/alerts", tags=["alerts"])
+logger = logging.getLogger(__name__)
+
+
+async def deliver_alert_sms(recipients: list[str], message: str) -> None:
+    for phone in recipients:
+        try:
+            await send_sms(phone, message)
+        except Exception as exc:
+            logger.warning("Failed to send alert SMS to %s: %s", phone, exc)
 
 
 class AlertDraftRequest(CamelModel):
@@ -104,6 +115,7 @@ def list_alerts_officer(
 @router.patch("/{alert_id}/approve", response_model=AlertOut)
 def approve_alert(
     alert_id: uuid.UUID,
+    background_tasks: BackgroundTasks,
     user: User = Depends(require_role("officer", "admin")),
     db: Session = Depends(get_db),
 ):
@@ -113,6 +125,21 @@ def approve_alert(
     if alert.status != "draft":
         raise HTTPException(status_code=409, detail=f"Alert is already '{alert.status}'")
 
+    recipients_query = select(User.phone).where(
+        User.active.is_(True),
+        User.sms_alerts_enabled.is_(True),
+        User.phone.is_not(None),
+    )
+    if alert.district:
+        recipients_query = recipients_query.where(
+            func.lower(User.district) == alert.district.strip().lower()
+        )
+    if alert.sector:
+        recipients_query = recipients_query.where(
+            func.lower(User.sector) == alert.sector.strip().lower()
+        )
+    recipients = [phone for phone in db.scalars(recipients_query).all() if phone]
+
     now = datetime.now(timezone.utc)
     alert.status = "sent"
     alert.approved_by = user.id
@@ -120,6 +147,9 @@ def approve_alert(
     alert.sent_at = now
     db.commit()
     db.refresh(alert)
+    if recipients:
+        message = f"IHUTE ALERT: {alert.title}\n{alert.message}"
+        background_tasks.add_task(deliver_alert_sms, recipients, message)
     return to_out(alert)
 
 

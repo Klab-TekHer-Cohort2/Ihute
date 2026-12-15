@@ -9,6 +9,7 @@ import models
 from admin_routes import router as admin_router
 from alerts_routes import router as alerts_router
 from assistant_routes import router as assistant_router
+from africastalking_routes import router as africastalking_router
 from auth_routes import router as auth_router
 from reports_routes import router as reports_router
 from review_routes import router as review_router
@@ -34,6 +35,7 @@ app.include_router(review_router)
 app.include_router(alerts_router)
 app.include_router(admin_router)
 app.include_router(assistant_router)
+app.include_router(africastalking_router)
 app.include_router(predict_router)
 app.include_router(voice_router)
 

@@ -34,6 +34,7 @@ class UserOut(CamelModel):
     district: str | None = None
     sector: str | None = None
     preferred_language: str
+    sms_alerts_enabled: bool
 
 
 class AuthResponse(CamelModel):

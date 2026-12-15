@@ -234,15 +234,6 @@ function ReportResult({ report, onAgain }: { report: FieldReport; onAgain: () =>
           </>
         )}
 
-        <h3 className="mt-6 font-semibold text-forest-900">{t('farmer.report.whatNow')}</h3>
-        <ul className="mt-2 space-y-2 text-sm text-forest-800">
-          {[1, 2, 3].map((n) => (
-            <li key={n} className="flex gap-2">
-              <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-brand-500" />
-              {t(`farmer.report.advice.${n}`)}
-            </li>
-          ))}
-        </ul>
       </Card>
 
       <IhuteAdvice key={i18n.language} report={report} />

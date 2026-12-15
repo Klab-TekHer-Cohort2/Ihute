@@ -18,6 +18,7 @@ class User(Base):
     district: Mapped[str | None] = mapped_column(String(80))
     sector: Mapped[str | None] = mapped_column(String(80))
     preferred_language: Mapped[str] = mapped_column(String(5), default="rw")
+    sms_alerts_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
