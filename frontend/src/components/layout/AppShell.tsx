@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import {
   Bell,
   Camera,
@@ -16,6 +17,8 @@ import { useTranslation } from 'react-i18next'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 import { Logo } from '@/components/Logo'
+import { listOfficerAlerts } from '@/lib/alerts'
+import { listOfficerReports } from '@/lib/reports'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth'
 import { useDemoStore } from '@/stores/demo'
@@ -47,10 +50,39 @@ const NAV: Record<UserRole, NavItem[]> = {
   ],
 }
 
-function useBadges() {
+function useBadges(role: Exclude<UserRole, 'farmer'>) {
+  const token = useAuthStore((s) => s.token)
   const pendingReports = useDemoStore((s) => s.reports.filter((r) => r.status === 'pending').length)
   const draftAlerts = useDemoStore((s) => s.alerts.filter((a) => a.status === 'draft').length)
-  return { pendingReports, draftAlerts }
+  const demoMode = token === 'demo-token'
+  const [remote, setRemote] = useState<{ token: string; pendingReports: number; draftAlerts: number } | null>(null)
+  const [error, setError] = useState(false)
+
+  useEffect(() => {
+    if (!token || demoMode || role !== 'officer') return
+    let cancelled = false
+    Promise.all([listOfficerReports('pending'), listOfficerAlerts()])
+      .then(([reports, alerts]) => {
+        if (!cancelled) {
+          setRemote({
+            token,
+            pendingReports: reports.length,
+            draftAlerts: alerts.filter((alert) => alert.status === 'draft').length,
+          })
+          setError(false)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setError(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [demoMode, role, token])
+
+  if (demoMode) return { pendingReports, draftAlerts, error: false }
+  const counts = remote?.token === token ? remote : { pendingReports: 0, draftAlerts: 0 }
+  return { ...counts, error }
 }
 
 function useLogout() {
@@ -139,8 +171,10 @@ function FarmerShell() {
 function DashboardShell({ role }: { role: Exclude<UserRole, 'farmer'> }) {
   const { t } = useTranslation()
   const user = useAuthStore((s) => s.user)
+  const token = useAuthStore((s) => s.token)
   const handleLogout = useLogout()
-  const badges = useBadges()
+  const badges = useBadges(role)
+  const demoMode = token === 'demo-token'
   const items = NAV[role]
 
   return (
@@ -202,9 +236,11 @@ function DashboardShell({ role }: { role: Exclude<UserRole, 'farmer'> }) {
           </div>
 
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
-            <span className="hidden rounded-lg bg-harvest-100 px-3 py-1 text-xs font-semibold text-harvest-700 sm:inline">
-              {t('common.demo')}
-            </span>
+            {demoMode && (
+              <span className="hidden rounded-lg bg-harvest-100 px-3 py-1 text-xs font-semibold text-harvest-700 sm:inline">
+                {t('common.demo')}
+              </span>
+            )}
             <LanguageSwitcher compact />
             {role === 'officer' && (
               <Link
@@ -239,19 +275,19 @@ function DashboardShell({ role }: { role: Exclude<UserRole, 'farmer'> }) {
 
         <main className="flex-1 px-4 pb-28 pt-6 sm:px-8 sm:pt-8 lg:pb-10">
           <div className="mx-auto max-w-7xl">
+            {badges.error && <p role="alert" className="mb-4 text-sm text-red-700">{t('shell.badgesError')}</p>}
             <Outlet />
           </div>
         </main>
 
-        <BottomTabs items={items} className="lg:hidden" />
+        <BottomTabs items={items} className="lg:hidden" badges={badges} />
       </div>
     </div>
   )
 }
 
-function BottomTabs({ items, className }: { items: NavItem[]; className?: string }) {
+function BottomTabs({ items, className, badges = { pendingReports: 0, draftAlerts: 0, error: false } }: { items: NavItem[]; className?: string; badges?: ReturnType<typeof useBadges> }) {
   const { t } = useTranslation()
-  const badges = useBadges()
   return (
     <nav
       className={cn(

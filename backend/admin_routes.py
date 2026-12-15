@@ -8,13 +8,13 @@ from auth_routes import normalize_email, normalize_phone
 from database import get_db
 from deps import require_role
 from models import User
-from schemas import CreateOfficerRequest, UserOut
+from schemas import AdminUserOut, CreateOfficerRequest, UserOut
 from security import hash_password
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 
-@router.post("/users", response_model=UserOut, status_code=201)
+@router.post("/users", response_model=AdminUserOut, status_code=201)
 def create_user(
     data: CreateOfficerRequest,
     db: Session = Depends(get_db),
@@ -48,10 +48,10 @@ def create_user(
     db.add(user)
     db.commit()
     db.refresh(user)
-    return UserOut.model_validate(user)
+    return AdminUserOut.model_validate(user)
 
 
-@router.get("/users", response_model=list[UserOut])
+@router.get("/users", response_model=list[AdminUserOut])
 def list_users(
     role: str | None = None,
     db: Session = Depends(get_db),
@@ -61,7 +61,7 @@ def list_users(
     if role:
         query = query.where(User.role == role)
     users = db.scalars(query.order_by(User.created_at.desc()).limit(500)).all()
-    return [UserOut.model_validate(u) for u in users]
+    return [AdminUserOut.model_validate(u) for u in users]
 
 
 @router.patch("/users/{user_id}/deactivate", response_model=UserOut)

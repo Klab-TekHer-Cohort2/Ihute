@@ -1,31 +1,59 @@
-import { FileText, Megaphone, RotateCcw, Sprout, UserCheck, type LucideIcon } from 'lucide-react'
+import { FileText, Megaphone, Sprout, UserCheck, type LucideIcon } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { ReportStatusBadge } from '@/components/StatusBadge'
-import { Button } from '@/components/ui/Button'
 import { Card, CardTitle, PageHeader } from '@/components/ui/Card'
-import { CROPS } from '@/lib/demo-data'
+import { listAdminUsers } from '@/lib/admin'
+import { listOfficerAlerts } from '@/lib/alerts'
 import { timeAgo } from '@/lib/format'
+import { listOfficerReports } from '@/lib/reports'
 import { formatConfidence } from '@/lib/utils'
-import { useDemoStore } from '@/stores/demo'
+import type { Alert, DirectoryUser, FieldReport, CropKey } from '@/types'
 
 export function AdminOverview() {
   const { t } = useTranslation()
-  const { reports, alerts, users, reset } = useDemoStore()
+  const [reports, setReports] = useState<FieldReport[]>([])
+  const [alerts, setAlerts] = useState<Alert[]>([])
+  const [users, setUsers] = useState<DirectoryUser[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([listOfficerReports(), listOfficerAlerts(), listAdminUsers()])
+      .then(([reportItems, alertItems, userItems]) => {
+        if (cancelled) return
+        setReports(reportItems)
+        setAlerts(alertItems)
+        setUsers(userItems)
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError(true)
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  if (loading) return <p role="status" className="text-sm text-forest-700">{t('common.loading')}</p>
+  if (loadError) return <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">{t('admin.loadError')}</p>
 
   const reviewed = reports.filter((r) => r.status === 'verified' || r.status === 'rejected')
   const agreed = reports.filter((r) => r.status === 'verified' && r.confirmedDisease === r.ai?.disease).length
   const verifiedCount = reports.filter((r) => r.status === 'verified').length
   const agreement = verifiedCount ? agreed / verifiedCount : 0
-
-  const stats: { key: string; value: string | number; icon: LucideIcon }[] = [
+  const stats: { key: string; value: number; icon: LucideIcon }[] = [
     { key: 'farmers', value: users.filter((u) => u.role === 'farmer' && u.active).length, icon: Sprout },
     { key: 'officers', value: users.filter((u) => u.role === 'officer' && u.active).length, icon: UserCheck },
     { key: 'reports', value: reports.length, icon: FileText },
     { key: 'alertsSent', value: alerts.filter((a) => a.status === 'sent').length, icon: Megaphone },
   ]
-
-  const byCrop = CROPS.map((c) => ({ crop: c, count: reports.filter((r) => r.crop === c).length }))
+  const crops: CropKey[] = ['maize', 'beans', 'cassava', 'potato']
+  const byCrop = crops.map((crop) => ({ crop, count: reports.filter((r) => r.crop === crop).length }))
   const maxCrop = Math.max(1, ...byCrop.map((b) => b.count))
 
   return (
@@ -33,17 +61,6 @@ export function AdminOverview() {
       <PageHeader
         title={t('admin.overview.title')}
         subtitle={t('admin.overview.subtitle')}
-        aside={
-          <Button
-            variant="secondary"
-            onClick={() => {
-              if (confirm(t('admin.overview.resetConfirm'))) reset()
-            }}
-          >
-            <RotateCcw className="size-4" />
-            {t('admin.overview.reset')}
-          </Button>
-        }
       />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
@@ -112,6 +129,7 @@ export function AdminOverview() {
               <ReportStatusBadge status={r.status} />
             </li>
           ))}
+          {reports.length === 0 && <li className="py-6 text-center text-sm text-forest-600">{t('officer.table.empty')}</li>}
         </ul>
       </Card>
     </div>

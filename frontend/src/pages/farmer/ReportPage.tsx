@@ -9,6 +9,7 @@ import { Card, PageHeader } from '@/components/ui/Card'
 import { CROPS, DEMO_DISTRICT } from '@/lib/demo-data'
 import { resizeImage } from '@/lib/image'
 import { isHealthy, modelSupports, predictErrorKey, predictPhoto } from '@/lib/predict'
+import { reportSubmitErrorKey, submitReport } from '@/lib/reports'
 import { cn, formatConfidence } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth'
 import { useDemoStore } from '@/stores/demo'
@@ -20,6 +21,7 @@ export function ReportPage() {
   const { t } = useTranslation()
   const [params] = useSearchParams()
   const user = useAuthStore((s) => s.user)
+  const token = useAuthStore((s) => s.token)
   const addReport = useDemoStore((s) => s.addReport)
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -51,6 +53,11 @@ export function ReportPage() {
     setError(null)
     setBusy(true)
     try {
+      if (token && token !== 'demo-token') {
+        setResult(await submitReport({ crop, description, photoDataUrl: photo ?? undefined }))
+        return
+      }
+
       let ai: ReportCandidate | undefined
       if (photo) {
         const p = await predictPhoto(photo)
@@ -61,8 +68,7 @@ export function ReportPage() {
         ai = { disease: p.prediction, confidence: p.confidence, label: p.label }
       }
 
-      // TODO: POST /reports (multipart) to the backend. Reports are still kept in the demo store.
-      // Description-only reports (no photo) have no model result; the officer reviews them.
+      // Description-only demo reports have no model result; the officer reviews them.
       const report = addReport({
         farmerName: user?.fullName ?? 'Umuhinzi',
         crop,
@@ -75,7 +81,7 @@ export function ReportPage() {
       })
       setResult(report)
     } catch (err) {
-      setError(t(predictErrorKey(err)))
+      setError(t(token && token !== 'demo-token' ? reportSubmitErrorKey(err) : predictErrorKey(err)))
     } finally {
       setBusy(false)
     }
@@ -238,7 +244,9 @@ function ReportResult({ report, onAgain }: { report: FieldReport; onAgain: () =>
           </>
         ) : (
           <>
-            <p className="text-lg font-semibold text-forest-900">{t('farmer.report.model.noPhoto')}</p>
+            <p className="text-lg font-semibold text-forest-900">
+              {report.imageUrl ? t('farmer.report.model.analysisUnavailable') : t('farmer.report.model.noPhoto')}
+            </p>
             <p className="mt-2 text-xs text-forest-600">{t('farmer.report.model.officerWillCheck')}</p>
           </>
         )}

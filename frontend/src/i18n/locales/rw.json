@@ -115,6 +115,7 @@
     "admin": "Umuyobozi wa sisitemu"
   },
   "common": {
+    "loading": "Turafungura…",
     "comingSoon": "Iyi paji izubakwa vuba.",
     "notFound": "Paji ntibonetse",
     "goHome": "Subira ahabanza",
@@ -139,6 +140,7 @@
       "title": "Banza usuzume.",
       "body": "Impuruza yoherezwa gusa umujyanama amaze kwemeza."
     },
+    "badgesError": "Imibare ya raporo zitegereje ntiboneka ubu.",
     "pendingReports_one": "Raporo {{count}} itegereje",
     "pendingReports_other": "Raporo {{count}} zitegereje"
   },
@@ -162,7 +164,8 @@
   },
   "alertStatus": {
     "draft": "Ntirayoherezwa",
-    "sent": "Yoherejwe"
+    "sent": "Yashyizwe muri porogaramu",
+    "dismissed": "Yanzwe"
   },
   "alertLevel": {
     "0": "Amakuru",
@@ -217,8 +220,10 @@
       "reportCrop": "Tanga ikibazo cy'{{crop}}",
       "myReports": "Raporo zawe",
       "openReport": "Reba raporo",
-      "alertMeta": "Km {{km}} uvuye hano · Byemejwe n'umujyanama",
-      "openAlert": "Umva impuruza"
+      "reportsLoadError": "Ntitwashoboye gufungura raporo zawe. Ongera ugerageze nyuma.",
+      "alertMeta": "Mu murenge wa {{sector}}, {{district}} · Byemejwe n'umujyanama",
+      "alertMetaDemo": "Km {{km}} uvuye hano · Byemejwe n'umujyanama",
+      "openAlert": "Reba impuruza"
     },
     "report": {
       "title": "Tanga ikibazo",
@@ -254,6 +259,8 @@
       "detailTitle": "Raporo #{{id}}",
       "detailSubtitle": "{{crop}} · Yatanzwe {{date}}",
       "missingReport": "Ntabwo twabonye iyo raporo.",
+      "loading": "Turafungura raporo yawe…",
+      "loadError": "Ntitwashoboye gufungura raporo yawe. Ongera ugerageze nyuma.",
       "uploadedPhoto": "Ifoto wohereje",
       "prediction": "Ibyo isuzuma ry'ifoto rya IHUTE ryabonye",
       "confidence": "Icyizere cy'isuzuma",
@@ -266,12 +273,14 @@
       "model": {
         "healthy": "Kimeze neza: nta ndwara yabonetse",
         "noPhoto": "Yoherejwe nta foto, bityo IHUTE ntiyayisuzumye",
+        "analysisUnavailable": "Ifoto ntiyashoboye gusuzumwa n'ikoranabuhanga. Umujyanama wawe azayireba.",
         "officerWillCheck": "Umujyanama wawe azareba raporo yawe akagusubiza."
       }
     },
     "alerts": {
       "title": "Impuruza",
       "subtitle": "Imburira zemejwe n'abajyanama b'ubuhinzi mu gace kawe.",
+      "loadError": "Ntitwashoboye gufungura impuruza. Ongera ugerageze nyuma.",
       "empty": "Nta mpuruza ihari ubu. Agace kawe ni amahoro.",
       "radius": "muri km {{km}}",
       "verifiedBy": "Byemejwe n'umujyanama",
@@ -344,6 +353,11 @@
     "overview": {
       "title": "Incamake y'akarere",
       "subtitle": "Kurikirana ibihingwa. Fasha abahinzi gufata ibyemezo.",
+      "liveClusters": "Amatsinda y'indwara",
+      "noLiveClusters": "Nta tsinda ry'ibibazo risaba kwitabwaho ubu.",
+      "liveError": "Ntitwashoboye gufungura amakuru mashya. Ongera ugerageze nyuma.",
+      "liveFooter": "Amatsinda abarirwamo raporo zemejwe mu minsi irindwi ishize. Buri mburira igomba kwemezwa n'umujyanama.",
+      "clearFilter": "Kuraho akayunguruzo k'umurenge",
       "stats": {
         "pending": "Raporo zitegereje",
         "verifiedToday": "Byemejwe uyu munsi",
@@ -363,22 +377,33 @@
     "reports": {
       "title": "Raporo",
       "subtitle": "Raporo z'abahinzi mu karere kawe.",
+      "loadError": "Ntitwashoboye gufungura raporo. Ongera ugerageze nyuma.",
       "all": "Zose"
     },
     "alerts": {
       "title": "Impuruza z'umuryango",
       "subtitle": "Tegura, suzuma kandi wohereze impuruza ku bahinzi.",
+      "clusters": "Amatsinda y'indwara akurikiranwa",
+      "noClusters": "Nta tsinda ry'ibibazo risaba kwitabwaho ubu.",
+      "clusterCount_one": "Raporo {{count}} yemejwe",
+      "clusterCount_other": "Raporo {{count}} zemejwe",
+      "dismissed": "Zanzwe",
       "new": "Impuruza nshya",
       "flashSent_one": "Impuruza yoherejwe ku muhinzi {{count}}.",
       "flashSent_other": "Impuruza yoherejwe ku bahinzi bagera kuri {{count}}.",
+      "flashPublished": "Imburira yemejwe ishyirwa muri porogaramu ku bahinzi bo mu gace kavuzwe.",
       "flashDraft": "Igishushanyo cyabitswe.",
       "drafts": "Zitegereje kwemezwa",
-      "sent": "Zoherejwe",
+      "sent": "Zatangajwe",
       "noDrafts": "Nta mpuruza itegereje."
     },
     "map": {
       "title": "Ikarita",
       "subtitle": "Aho raporo ziturutse (ahantu ni urugero).",
+      "liveSubtitle": "Raporo zo mu gace ushinzwe. Utudomo tugaragara gusa iyo raporo ifite GPS.",
+      "loadError": "Ntitwashoboye gufungura raporo nshya zo ku ikarita. Ongera ugerageze nyuma.",
+      "locationNote": "Utudomo dushingiye kuri GPS yoherejwe muri raporo. Imibare y'imirenge ni mishya; raporo zidafite GPS ntizigaragara ku ikarita.",
+      "empty": "Nta raporo ziraboneka mu gace ushinzwe.",
       "legendVerified": "Hari raporo zemejwe",
       "legendPending": "Raporo zigisuzumwa",
       "sectors": "Imirenge",
@@ -392,6 +417,9 @@
     "photoAlt": "Ifoto y'umuhinzi y'{{crop}}",
     "demoPhoto": "Ifoto y'urugero",
     "notFound": "Raporo ntibonetse",
+    "loadError": "Ntitwashoboye gufungura raporo. Ongera ugerageze nyuma.",
+    "saveError": "Ntitwashoboye kubika umwanzuro. Ongera ugerageze.",
+    "saving": "Turabika umwanzuro…",
     "back": "Raporo zitegereje",
     "title": "Suzuma raporo #{{id}}",
     "farmerPhoto": "Ifoto y'umuhinzi",
@@ -412,7 +440,9 @@
     "reject": "Hakana: si ikibazo cy'igihingwa",
     "noAutoAlert": "Kwemeza raporo ntibihita byohereza impuruza.",
     "footerTitle": "Umujyanama ni we ufata icyemezo cya nyuma.",
-    "footerBody": "Amakuru yose ni urugero · Nta mpuruza yoherezwa ku baturage kuri iyi ntambwe.",
+    "footerBody": "Kwemeza raporo bishobora gukora igishushanyo cy'imburira. Abahinzi bamenyeshwa ari uko umujyanama ayemeje.",
+    "loading": "Turafungura raporo…",
+    "adviceRequired": "Sobanura ifoto nshya umuhinzi agomba gufata.",
     "skip": "Simbuka ujye ku yindi raporo",
     "done": {
       "verified": "Raporo yemejwe",
@@ -433,11 +463,18 @@
     },
     "defaultAdvice": "Reba ibindi bimera. Bika ifoto; umujyanama azagusura mbere yo guhitamo umuti.",
     "noAi": "Ntiyasuzumwe n'ubwenge bw'ifoto",
-    "noAiBody": "Iyi raporo yoherejwe nta foto, bityo ntiyasuzumwe n'ubwenge bw'ifoto."
+    "noAiBody": "Iyi raporo yoherejwe nta foto, bityo ntiyasuzumwe n'ubwenge bw'ifoto.",
+    "noAiPhotoBody": "Ifoto ntiyashoboye gusuzumwa n'ikoranabuhanga. Umujyanama agomba kuyireba."
   },
   "alertForm": {
     "defaultMessage": "Reba ibihingwa byawe. Nubona ibimenyetso, fata ifoto ubaze umujyanama. Ntukoreshe umuti utabanje kugisha inama umujyanama w'ubuhinzi.",
     "notFound": "Impuruza ntibonetse",
+    "cluster": "Huza n'itsinda ry'indwara",
+    "noCluster": "Nta tsinda ryatoranyijwe",
+    "titleError": "Andika umutwe ufite inyuguti nibura 3.",
+    "messageError": "Andika inama ifite inyuguti nibura 10.",
+    "areaError": "Hitamo umurenge uri mu karere ushinzwe.",
+    "dismiss": "Hagarika igishushanyo",
     "back": "Impuruza zitegereje",
     "tooLong": "Ntirenze inyuguti {{max}} (SMS 2).",
     "needReport": "Huza nibura raporo imwe yemejwe.",
@@ -456,7 +493,7 @@
     "sms_one": "SMS {{count}}",
     "sms_other": "SMS {{count}}",
     "voiceTitle": "Ubutumwa bw'ijwi",
-    "voiceBody": "Ijwi mu Kinyarwanda rikorwa iyo impuruza yoherejwe.",
+    "voiceBody": "Kohereza SMS n'ijwi ntibiratangira. Impuruza zemejwe ziboneka muri porogaramu.",
     "noVerified": "Nta raporo yemejwe y'iki gihingwa. Banza wemeze raporo.",
     "preview": "Uko umuhinzi azabibona",
     "previewHint": "Urugero rwa mbere yo kohereza",
@@ -464,20 +501,31 @@
     "within": "Muri km {{km}}",
     "confirmFirst": "Banza wemeze",
     "check1": "Nasuzumye raporo zishingirwaho.",
-    "check2": "Nasuzumye inyandiko n'ijwi.",
-    "send": "Emeza kandi wohereze",
+    "check2": "Nasuzumye ubutumwa bw'impuruza.",
+    "send": "Emeza kandi utangaze",
     "tickBoth": "Emeza ibisanduku byombi kugira ngo wohereze.",
     "completeForm": "Uzuza ifishi kugira ngo wohereze.",
     "saveDraft": "Bika nk'igishushanyo",
     "footerTitle": "Buri mpuruza igira uwemeje n'igihe yemejwe.",
-    "footerBody": "Nyuma yo kwemeza, abahinzi bo mu gace kahiswemo bahabwa inyandiko n'ijwi. Amakuru yose hano ni urugero."
+    "footerBody": "Imburira zemejwe ziboneka ku bahinzi bo mu karere n'umurenge bihuye. Kohereza SMS n'ijwi ntibiratangira.",
+    "loadError": "Ntitwashoboye gufungura impuruza cyangwa raporo. Ongera ugerageze nyuma.",
+    "saveError": "Ntitwashoboye kubika igishushanyo cy'impuruza. Ongera ugerageze.",
+    "approveError": "Ntitwashoboye kwemeza impuruza. Reba urwego rw'ibibazo wongere ugerageze.",
+    "loading": "Turafungura amakuru y'impuruza…",
+    "errors": {
+      "permission": "Ntiwemerewe gucunga impuruza zo muri aka gace.",
+      "notFound": "Iyi mpuruza cyangwa itsinda ntibibashije kuboneka.",
+      "stale": "Itsinda ntirikiri ku rwego rw'iyi mpuruza. Ongera usuzume raporo.",
+      "unavailable": "Serivisi y'impuruza ntikora ubu. Ongera ugerageze nyuma.",
+      "generic": "Ntitwashoboye kubika impuruza. Ongera ugerageze."
+    }
   },
   "admin": {
+    "loadError": "Ntitwashoboye gufungura amakuru mashya y'ubuyobozi. Ongera ugerageze nyuma.",
+    "saveError": "Ntitwashoboye guhindura uko konti imeze. Ongera ugerageze.",
     "overview": {
       "title": "Incamake ya sisitemu",
       "subtitle": "Abakoresha, raporo n'imikorere ya AI.",
-      "reset": "Subiza amakuru y'urugero",
-      "resetConfirm": "Gusubiza raporo, impuruza n'abakoresha b'urugero bose?",
       "stats": {
         "farmers": "Abahinzi bakora",
         "officers": "Abajyanama bakora",
@@ -494,11 +542,40 @@
     "users": {
       "title": "Abakoresha",
       "subtitle": "Abahinzi, abajyanama n'abayobozi.",
+      "addNew": "Ongeraho umukoresha",
+      "close": "Funga",
+      "cancel": "Reka",
+      "createTitle": "Fungura konti y'umujyanama",
+      "createHint": "Shyiramo amakuru yo kwinjira n'akarere umujyanama azakoreramo. Mugereze ijambo ry'ibanga ry'agateganyo mu buryo bwizewe.",
+      "createButton": "Fungura konti",
+      "creating": "Irimo gufungura…",
+      "created": "Konti y'umujyanama {{name}} yafunguwe. Ashobora kwinjira akoresheje telefone cyangwa imeyili n'ijambo ry'ibanga washyizemo.",
+      "fields": {
+        "name": "Amazina yose",
+        "phone": "Telefone (si ngombwa iyo watanze imeyili)",
+        "email": "Imeyili (si ngombwa iyo watanze telefone)",
+        "password": "Ijambo ry'ibanga ry'agateganyo",
+        "district": "Akarere",
+        "sector": "Umurenge (si ngombwa)"
+      },
+      "createErrors": {
+        "name": "Andika amazina afite inyuguti hagati ya 2 na 120.",
+        "phone": "Andika nimero ya telefone yo mu Rwanda yemewe.",
+        "email": "Andika imeyili yemewe.",
+        "password": "Ijambo ry'ibanga rigomba kugira inyuguti hagati ya 6 na 64.",
+        "district": "Andika akarere (inyuguti zitarenze 80).",
+        "sector": "Umurenge ugomba kuba ufite inyuguti zitarenze 80.",
+        "contact": "Tanga nibura nimero ya telefone cyangwa imeyili.",
+        "duplicate": "Konti ifite iyo telefone cyangwa imeyili isanzwe ihari.",
+        "invalid": "Hari amakuru atemewe. Ongera usuzume imyanya wuzuje.",
+        "unavailable": "Serivisi ya konti ntikora ubu. Ongera ugerageze nyuma.",
+        "generic": "Ntitwashoboye gufungura konti y'umujyanama. Ongera ugerageze."
+      },
       "all": "Bose",
       "cols": {
         "name": "Izina",
         "role": "Uruhare",
-        "phone": "Telefone",
+        "phone": "Telefone / imeyili",
         "location": "Aho ari",
         "joined": "Yinjiye",
         "status": "Uko ameze"

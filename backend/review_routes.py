@@ -1,3 +1,4 @@
+import logging
 import uuid
 from datetime import datetime, timezone
 
@@ -5,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import Field
 from sqlalchemy.orm import Session
 
-from cluster_logic import update_cluster
+from cluster_logic import remove_report_from_cluster, update_cluster
 from database import get_db
 from deps import require_role
 from models import Report, User
@@ -13,6 +14,7 @@ from reports_routes import can_view, report_query, to_out
 from schemas import CamelModel, ReportOut
 
 router = APIRouter(prefix="/api/reports", tags=["officer review"])
+logger = logging.getLogger("ihute.review")
 
 
 class ReviewRequest(CamelModel):
@@ -32,7 +34,9 @@ def review_report(
     row = db.execute(report_query().where(Report.id == report_id)).first()
     if row is None or not can_view(user, row[0]):
         raise HTTPException(status_code=404, detail="Report not found")
-    report, lat, lng = row
+    report, lat, lng, farmer_name = row
+    was_verified = report.status == "verified"
+    previous_disease = report.confirmed_disease
 
     confirmed = (data.confirmed_disease or "").strip() or None
     advice = (data.officer_advice or "").strip() or None
@@ -54,8 +58,14 @@ def review_report(
 
     if data.status == "verified":
         try:
-            update_cluster(report, db)
+            if not was_verified or previous_disease != report.confirmed_disease:
+                update_cluster(report, db)
         except Exception:
-            pass  # cluster update failure must never break the review response
+            logger.exception("Could not update cluster for verified report %s", report.id)
+    elif was_verified:
+        try:
+            remove_report_from_cluster(report, db)
+        except Exception:
+            logger.exception("Could not remove report %s from its previous cluster", report.id)
 
-    return to_out(report, lat, lng)
+    return to_out(report, lat, lng, farmer_name)

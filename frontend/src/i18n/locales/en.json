@@ -115,6 +115,7 @@
     "admin": "Administrator"
   },
   "common": {
+    "loading": "Loading…",
     "comingSoon": "This screen will be built next.",
     "notFound": "Page not found",
     "goHome": "Go home",
@@ -139,6 +140,7 @@
       "title": "Review first.",
       "body": "Alerts reach farmers only after an officer approves them."
     },
+    "badgesError": "Live queue counts are temporarily unavailable.",
     "pendingReports_one": "{{count}} report waiting",
     "pendingReports_other": "{{count}} reports waiting"
   },
@@ -162,7 +164,8 @@
   },
   "alertStatus": {
     "draft": "Not sent",
-    "sent": "Sent"
+    "sent": "Published in app",
+    "dismissed": "Dismissed"
   },
   "alertLevel": {
     "0": "Info",
@@ -217,8 +220,10 @@
       "reportCrop": "Report a problem with {{crop}}",
       "myReports": "Your reports",
       "openReport": "View report",
-      "alertMeta": "Within {{km}} km of you · Verified by an officer",
-      "openAlert": "Listen to alert"
+      "reportsLoadError": "Your reports could not be loaded. Please try again later.",
+      "alertMeta": "For {{sector}}, {{district}} · Approved by an officer",
+      "alertMetaDemo": "Within {{km}} km of you · Verified by an officer",
+      "openAlert": "View alert"
     },
     "report": {
       "title": "Report a problem",
@@ -254,6 +259,8 @@
       "detailTitle": "Report #{{id}}",
       "detailSubtitle": "{{crop}} · Submitted {{date}}",
       "missingReport": "We couldn't find that report.",
+      "loading": "Loading your report…",
+      "loadError": "Your report could not be loaded. Please try again later.",
       "uploadedPhoto": "Photo you uploaded",
       "prediction": "IHUTE image prediction",
       "confidence": "Model confidence",
@@ -266,12 +273,14 @@
       "model": {
         "healthy": "Healthy: no disease found",
         "noPhoto": "Sent without a photo, so IHUTE did not check it",
+        "analysisUnavailable": "The photo could not be analyzed automatically. Your officer will review it.",
         "officerWillCheck": "Your officer will look at your report and reply."
       }
     },
     "alerts": {
       "title": "Alerts",
       "subtitle": "Warnings approved by agricultural officers in your area.",
+      "loadError": "Alerts could not be loaded. Please try again later.",
       "empty": "No alerts right now. Your area is clear.",
       "radius": "{{km}} km radius",
       "verifiedBy": "Verified by an officer",
@@ -344,6 +353,11 @@
     "overview": {
       "title": "District overview",
       "subtitle": "Monitor crops. Help farmers make decisions.",
+      "liveClusters": "Disease clusters",
+      "noLiveClusters": "No active report clusters need attention.",
+      "liveError": "Live officer data could not be loaded. Please try again later.",
+      "liveFooter": "Clusters use verified reports reviewed in the last seven days. Every farmer alert needs officer approval.",
+      "clearFilter": "Clear sector filter",
       "stats": {
         "pending": "Reports waiting",
         "verifiedToday": "Verified today",
@@ -363,22 +377,33 @@
     "reports": {
       "title": "Reports",
       "subtitle": "Farmer reports in your district.",
+      "loadError": "Reports could not be loaded. Please try again later.",
       "all": "All"
     },
     "alerts": {
       "title": "Community alerts",
       "subtitle": "Draft, review and send alerts to farmers.",
+      "clusters": "Active disease clusters",
+      "noClusters": "No active report clusters need attention.",
+      "clusterCount_one": "{{count}} verified report",
+      "clusterCount_other": "{{count}} verified reports",
+      "dismissed": "Dismissed",
       "new": "New alert",
       "flashSent_one": "Alert sent to about {{count}} farmer.",
       "flashSent_other": "Alert sent to about {{count}} farmers.",
+      "flashPublished": "Warning approved and published in the app for the matching area.",
       "flashDraft": "Draft saved.",
       "drafts": "Waiting for approval",
-      "sent": "Sent",
+      "sent": "Published",
       "noDrafts": "No alerts waiting."
     },
     "map": {
       "title": "Map",
       "subtitle": "Where reports are coming from (demo locations).",
+      "liveSubtitle": "Reports from your assigned area. Pins appear only when reports include GPS coordinates.",
+      "loadError": "Live reports could not be loaded for the map. Please try again later.",
+      "locationNote": "Pins use GPS coordinates attached to real reports. Sector totals are live; reports without GPS have no map pin.",
+      "empty": "No reports are available in your assigned area yet.",
       "legendVerified": "Has verified reports",
       "legendPending": "Reports under review",
       "sectors": "Sectors",
@@ -392,6 +417,9 @@
     "photoAlt": "Farmer's photo of {{crop}}",
     "demoPhoto": "Demo photo",
     "notFound": "Report not found",
+    "loadError": "The report could not be loaded. Please try again later.",
+    "saveError": "The report decision could not be saved. Please try again.",
+    "saving": "Saving decision…",
     "back": "Reports",
     "title": "Review report #{{id}}",
     "farmerPhoto": "Farmer's photo",
@@ -412,7 +440,9 @@
     "reject": "Reject: not a crop problem",
     "noAutoAlert": "Verifying a report does not send an alert automatically.",
     "footerTitle": "The officer makes the final decision.",
-    "footerBody": "All data is demo data · No alert is sent to the community at this step.",
+    "footerBody": "Verifying a report can create a warning draft. Farmers are notified only after an officer approves it.",
+    "loading": "Loading report…",
+    "adviceRequired": "Enter advice explaining what new photo is needed.",
     "skip": "Skip to next report",
     "done": {
       "verified": "Report verified",
@@ -433,11 +463,18 @@
     },
     "defaultAdvice": "Check other plants. Keep the photo; an officer will visit before you choose a pesticide.",
     "noAi": "Not checked by the model",
-    "noAiBody": "This report was sent without a photo, so the image model did not check it."
+    "noAiBody": "This report was sent without a photo, so the image model did not check it.",
+    "noAiPhotoBody": "The photo could not be analyzed automatically. Please review it yourself."
   },
   "alertForm": {
     "defaultMessage": "Check your crops. If you see these signs, take a photo and ask your officer. Do not use pesticide without advice from an agricultural officer.",
     "notFound": "Alert not found",
+    "cluster": "Link to a disease cluster",
+    "noCluster": "No cluster selected",
+    "titleError": "Enter a title of at least 3 characters.",
+    "messageError": "Enter advice of at least 10 characters.",
+    "areaError": "Choose a sector in your assigned district.",
+    "dismiss": "Dismiss draft",
     "back": "Alerts",
     "tooLong": "Keep it under {{max}} characters (2 SMS).",
     "needReport": "Link at least one verified report.",
@@ -456,7 +493,7 @@
     "sms_one": "{{count}} SMS",
     "sms_other": "{{count}} SMS",
     "voiceTitle": "Voice message",
-    "voiceBody": "A Kinyarwanda voice version is generated when the alert is sent.",
+    "voiceBody": "SMS and voice delivery are not enabled. Approved alerts appear in the app.",
     "noVerified": "No verified reports for this crop yet. Verify a report first.",
     "preview": "How farmers will see it",
     "previewHint": "Preview before sending",
@@ -464,20 +501,31 @@
     "within": "Within {{km}} km",
     "confirmFirst": "Confirm first",
     "check1": "I have reviewed the linked reports.",
-    "check2": "I have checked the message text.",
-    "send": "Approve and send",
+    "check2": "I have checked the alert message.",
+    "send": "Approve and publish",
     "tickBoth": "Tick both boxes to send.",
     "completeForm": "Complete the form to send.",
     "saveDraft": "Save as draft",
     "footerTitle": "Every alert needs an officer's approval.",
-    "footerBody": "After approval, farmers in the area receive the text and voice message. All data here is demo data."
+    "footerBody": "Approved warnings appear to farmers in the matching district and sector. SMS and voice delivery are not enabled.",
+    "loadError": "Alerts or reports could not be loaded. Please try again later.",
+    "saveError": "The alert draft could not be saved. Please try again.",
+    "approveError": "The alert could not be approved. Check the cluster level and try again.",
+    "loading": "Loading alert details…",
+    "errors": {
+      "permission": "You are not allowed to manage alerts for this area.",
+      "notFound": "This alert or cluster could not be found.",
+      "stale": "The cluster no longer meets this alert level. Review the current reports.",
+      "unavailable": "The alert service is unavailable. Please try again later.",
+      "generic": "The alert could not be saved. Please try again."
+    }
   },
   "admin": {
+    "loadError": "Live admin data could not be loaded. Please try again later.",
+    "saveError": "The user status could not be updated. Please try again.",
     "overview": {
       "title": "System overview",
       "subtitle": "Users, reports and model performance.",
-      "reset": "Reset demo data",
-      "resetConfirm": "Reset all demo reports, alerts and users?",
       "stats": {
         "farmers": "Active farmers",
         "officers": "Active officers",
@@ -494,11 +542,40 @@
     "users": {
       "title": "Users",
       "subtitle": "Farmers, officers and administrators.",
+      "addNew": "Add user",
+      "close": "Close",
+      "cancel": "Cancel",
+      "createTitle": "Create an officer account",
+      "createHint": "Set the officer's login details and assigned area. Share the temporary password securely.",
+      "createButton": "Create officer",
+      "creating": "Creating…",
+      "created": "Officer account created for {{name}}. They can now sign in with the phone or email and password you set.",
+      "fields": {
+        "name": "Full name",
+        "phone": "Phone (optional if email is provided)",
+        "email": "Email (optional if phone is provided)",
+        "password": "Temporary password",
+        "district": "District",
+        "sector": "Sector (optional)"
+      },
+      "createErrors": {
+        "name": "Enter a name between 2 and 120 characters.",
+        "phone": "Enter a valid Rwandan mobile number.",
+        "email": "Enter a valid email address.",
+        "password": "Password must be between 6 and 64 characters.",
+        "district": "Enter a district (up to 80 characters).",
+        "sector": "Sector must be 80 characters or fewer.",
+        "contact": "Provide at least one phone number or email address.",
+        "duplicate": "An account with that phone number or email already exists.",
+        "invalid": "Some details were rejected. Check the fields and try again.",
+        "unavailable": "The account service is unavailable. Please try again later.",
+        "generic": "The officer account could not be created. Please try again."
+      },
       "all": "All",
       "cols": {
         "name": "Name",
         "role": "Role",
-        "phone": "Phone",
+        "phone": "Phone / email",
         "location": "Location",
         "joined": "Joined",
         "status": "Status"

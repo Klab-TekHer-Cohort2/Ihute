@@ -1,9 +1,12 @@
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { Card, PageHeader } from '@/components/ui/Card'
 import { cn } from '@/lib/utils'
+import { listOfficerReports } from '@/lib/reports'
+import { useAuthStore } from '@/stores/auth'
 import { useDemoStore } from '@/stores/demo'
-import type { ReportStatus } from '@/types'
+import type { FieldReport, ReportStatus } from '@/types'
 import { ReportsTable } from './ReportsTable'
 
 const TABS: (ReportStatus | 'all')[] = ['pending', 'needs_photo', 'verified', 'rejected', 'all']
@@ -11,7 +14,32 @@ const TABS: (ReportStatus | 'all')[] = ['pending', 'needs_photo', 'verified', 'r
 export function ReportsPage() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
-  const reports = useDemoStore((s) => s.reports)
+  const token = useAuthStore((s) => s.token)
+  const demoReports = useDemoStore((s) => s.reports)
+  const demoMode = token === 'demo-token'
+  const [apiReports, setApiReports] = useState<FieldReport[]>([])
+  const [loading, setLoading] = useState(!demoMode)
+  const [loadError, setLoadError] = useState(false)
+
+  useEffect(() => {
+    if (demoMode || !token) return
+    let cancelled = false
+    listOfficerReports()
+      .then((items) => {
+        if (!cancelled) setApiReports(items)
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError(true)
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [demoMode, token])
+
+  const reports = demoMode ? demoReports : apiReports
   const raw = params.get('status')
   const status = (TABS as string[]).includes(raw ?? '') ? (raw as (typeof TABS)[number]) : 'pending'
   const rows = status === 'all' ? reports : reports.filter((r) => r.status === status)
@@ -40,7 +68,13 @@ export function ReportsPage() {
         })}
       </div>
       <Card>
-        <ReportsTable key={status} reports={rows} />
+        {loadError ? (
+          <p role="alert" className="text-sm text-red-700">{t('officer.reports.loadError')}</p>
+        ) : loading ? (
+          <p role="status" className="text-sm text-forest-700">{t('common.loading')}</p>
+        ) : (
+          <ReportsTable key={status} reports={rows} />
+        )}
       </Card>
     </div>
   )

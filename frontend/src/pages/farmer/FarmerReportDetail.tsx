@@ -1,4 +1,5 @@
 import { FileQuestion } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
 import { ReportRagAdvice } from '@/components/ReportRagAdvice'
@@ -6,16 +7,45 @@ import { ReportStatusBadge } from '@/components/StatusBadge'
 import { Card, EmptyState, PageHeader } from '@/components/ui/Card'
 import { formatDateTime, firstName } from '@/lib/format'
 import { isHealthy } from '@/lib/predict'
+import { getReport } from '@/lib/reports'
 import { formatConfidence } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth'
 import { useDemoStore } from '@/stores/demo'
+import type { FieldReport } from '@/types'
 
 export function FarmerReportDetail() {
   const { t, i18n } = useTranslation()
   const { id } = useParams()
   const user = useAuthStore((state) => state.user)
-  const report = useDemoStore((state) => state.reports.find((item) => item.id === id))
+  const token = useAuthStore((state) => state.token)
+  const demoMode = token === 'demo-token'
+  const demoReport = useDemoStore((state) => state.reports.find((item) => item.id === id))
+  const [apiResult, setApiResult] = useState<{ id: string; report: FieldReport | null; failed: boolean } | null>(null)
 
+  useEffect(() => {
+    if (demoMode || !id) return
+    let cancelled = false
+    getReport(id)
+      .then((report) => {
+        if (!cancelled) setApiResult({ id, report, failed: false })
+      })
+      .catch(() => {
+        if (!cancelled) setApiResult({ id, report: null, failed: true })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [demoMode, id])
+
+  const report = demoMode ? demoReport : apiResult && apiResult.id === id ? apiResult.report : undefined
+  const loading = !demoMode && Boolean(id) && apiResult?.id !== id
+
+  if (loading) {
+    return <p role="status" className="mx-auto max-w-3xl text-sm text-forest-700">{t('farmer.report.loading')}</p>
+  }
+  if (!demoMode && apiResult && apiResult.id === id && apiResult.failed) {
+    return <p role="alert" className="mx-auto max-w-3xl rounded-xl bg-red-50 p-3 text-sm text-red-800">{t('farmer.report.loadError')}</p>
+  }
   if (!report || !user || firstName(report.farmerName) !== firstName(user.fullName)) {
     return (
       <div className="mx-auto max-w-3xl">
@@ -89,7 +119,9 @@ export function FarmerReportDetail() {
             <p className="mt-3 text-sm text-forest-600">{t('farmer.report.notConfirmed')}</p>
           </>
         ) : (
-          <p className="mt-2 text-forest-700">{t('farmer.report.model.noPhoto')}</p>
+          <p className="mt-2 text-forest-700">
+            {report.imageUrl ? t('farmer.report.model.analysisUnavailable') : t('farmer.report.model.noPhoto')}
+          </p>
         )}
         {report.confirmedDisease && (
           <div className="mt-5 border-t border-cream-200 pt-4">

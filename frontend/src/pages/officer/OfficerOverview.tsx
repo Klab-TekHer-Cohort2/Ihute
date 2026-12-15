@@ -1,17 +1,150 @@
 import { ArrowRight, Bell, Check, Clock, MapPin, type LucideIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
+import { AlertLevelBadge } from '@/components/StatusBadge'
+import { CropIcon } from '@/components/CropIcon'
 import { ReportsMap } from '@/components/ReportsMap'
 import { useSectorClusters } from '@/lib/clusters'
 import { Card, CardTitle, PageHeader, Pill } from '@/components/ui/Card'
+import { listAlertClusters, listOfficerAlerts } from '@/lib/alerts'
 import { formatDate, isToday } from '@/lib/format'
+import { listOfficerReports } from '@/lib/reports'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth'
 import { useDemoStore } from '@/stores/demo'
+import type { AlertCluster } from '@/lib/alerts'
+import type { Alert, FieldReport } from '@/types'
 import { ReportsTable } from './ReportsTable'
 
 export function OfficerOverview() {
+  const token = useAuthStore((s) => s.token)
+  return token === 'demo-token' ? <DemoOfficerOverview /> : <LiveOfficerOverview />
+}
+
+function LiveOfficerOverview() {
+  const { t } = useTranslation()
+  const user = useAuthStore((s) => s.user)
+  const [reports, setReports] = useState<FieldReport[]>([])
+  const [alerts, setAlerts] = useState<Alert[]>([])
+  const [clusters, setClusters] = useState<AlertCluster[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
+  const [sector, setSector] = useState<string>()
+
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([listOfficerReports(), listOfficerAlerts(), listAlertClusters()])
+      .then(([reportItems, alertItems, clusterItems]) => {
+        if (cancelled) return
+        setReports(reportItems)
+        setAlerts(alertItems)
+        setClusters(clusterItems)
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError(true)
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const pending = reports.filter((report) => report.status === 'pending')
+  const open = reports.filter((report) => report.status === 'pending' || report.status === 'needs_photo')
+  const next = pending[0]
+  const tableRows = sector ? open.filter((report) => report.sector === sector) : open
+  const stats: { key: string; value: number; icon: LucideIcon; tone: string; to: string }[] = [
+    { key: 'pending', value: pending.length, icon: Clock, tone: 'bg-harvest-100 text-harvest-700', to: '/officer/reports' },
+    { key: 'verifiedToday', value: reports.filter((report) => report.status === 'verified' && isToday(report.reviewedAt)).length, icon: Check, tone: 'bg-brand-100 text-brand-700', to: '/officer/reports?status=verified' },
+    { key: 'draftAlerts', value: alerts.filter((alert) => alert.status === 'draft').length, icon: Bell, tone: 'bg-harvest-100 text-harvest-700', to: '/officer/alerts' },
+    { key: 'sectors', value: new Set(clusters.map((cluster) => cluster.sector)).size, icon: MapPin, tone: 'bg-brand-100 text-brand-700', to: '/officer/alerts' },
+  ]
+
+  return (
+    <div>
+      <PageHeader
+        title={t('officer.overview.title')}
+        subtitle={t('officer.overview.subtitle')}
+        aside={<span className="inline-flex items-center gap-2 rounded-2xl bg-white px-4 py-3 text-sm font-medium text-forest-900"><Clock className="size-4 text-brand-600" />{formatDate(TODAY)}</span>}
+      />
+      {loadError ? (
+        <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">{t('officer.overview.liveError')}</p>
+      ) : loading ? (
+        <p role="status" className="text-sm text-forest-700">{t('common.loading')}</p>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
+            {stats.map(({ key, value, icon: Icon, tone, to }) => (
+              <Link key={key} to={to} className="rounded-3xl bg-white p-5 ring-1 ring-transparent transition hover:ring-brand-200">
+                <p className="text-sm text-forest-700">{t(`officer.overview.stats.${key}`)}</p>
+                <div className="mt-3 flex items-end justify-between">
+                  <span className="text-4xl font-bold text-forest-900">{value}</span>
+                  <span className={cn('grid size-11 place-items-center rounded-xl', tone)}><Icon className="size-5" /></span>
+                </div>
+              </Link>
+            ))}
+          </div>
+
+          <div className="mt-5 grid gap-5 xl:grid-cols-[1fr_1.75fr]">
+            <Card>
+              <CardTitle>{t('officer.overview.liveClusters')}</CardTitle>
+              {clusters.length === 0 ? (
+                <p className="mt-4 text-sm text-forest-600">{t('officer.overview.noLiveClusters')}</p>
+              ) : (
+                <ul className="mt-4 space-y-2">
+                  {clusters.map((cluster) => (
+                    <li key={cluster.id}>
+                      <div className="flex items-center gap-2 rounded-xl p-3 transition hover:bg-brand-50">
+                        <button onClick={() => setSector(cluster.sector)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                          <CropIcon crop={cluster.crop} className="size-9" />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-semibold text-forest-900">{cluster.disease}</p>
+                            <p className="text-xs text-forest-600">{cluster.sector} · {t('officer.alerts.clusterCount', { count: cluster.reportCount })}</p>
+                          </div>
+                          <AlertLevelBadge level={cluster.level} />
+                        </button>
+                        <Link to={`/officer/alerts/new?cluster=${encodeURIComponent(cluster.id)}`} className="shrink-0 rounded-lg bg-brand-600 px-2.5 py-1.5 text-xs font-semibold text-white">
+                          {t('officer.alerts.new')}
+                        </Link>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+            <div className="relative flex flex-col justify-between overflow-hidden rounded-3xl bg-brand-100 p-6">
+              <div>
+                <h2 className="text-2xl font-bold text-forest-900">{t('officer.overview.promoTitle')}</h2>
+                <p className="mt-2 max-w-[16rem] text-forest-700">{t('officer.overview.promoBody')}</p>
+              </div>
+              {next ? (
+                <Link to={`/officer/reports/${next.id}`} className="relative mt-8 inline-flex h-14 w-fit items-center gap-4 rounded-2xl bg-brand-600 px-5 font-semibold text-white transition hover:bg-brand-700">
+                  {t('officer.overview.startReview')}<ArrowRight className="size-5" />
+                </Link>
+              ) : <p className="relative mt-8 font-semibold text-brand-700">{t('officer.overview.allDone')}</p>}
+            </div>
+          </div>
+
+          <Card className="mt-5">
+            <div className="flex items-center justify-between gap-4">
+              <h2 className="text-xl font-semibold text-forest-900">{t('officer.overview.queue')}{sector && <span className="ml-2 text-base font-normal text-forest-600">· {sector}</span>}</h2>
+              {sector && <button onClick={() => setSector(undefined)} className="rounded-lg bg-brand-100 px-3 py-1 text-xs font-semibold text-forest-800">{t('officer.overview.clearFilter')}</button>}
+              {!sector && user?.district && <Pill tone="green">{user.district}</Pill>}
+            </div>
+            <div className="mt-4"><ReportsTable reports={tableRows} limit={5} /></div>
+            <div className="mt-2 text-right"><Link to="/officer/reports" className="text-sm font-semibold text-brand-700 hover:underline">{t('officer.overview.seeAll')} →</Link></div>
+          </Card>
+          <p className="mt-6 text-xs text-forest-600">{t('officer.overview.liveFooter')}</p>
+        </>
+      )}
+    </div>
+  )
+}
+
+function DemoOfficerOverview() {
   const { t } = useTranslation()
   const user = useAuthStore((s) => s.user)
   const reports = useDemoStore((s) => s.reports)
